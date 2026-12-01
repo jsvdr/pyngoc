@@ -5,8 +5,8 @@ intermedio → código objeto x86 de 16 bits. El lenguaje tiene `int` y `bool`,
 `if` / `while` / `print` y los operadores `@` (suma), `#` (resta), `&`
 (multiplicación), `|` (división), `==`, `>` y `<`.
 
-El backend es Flask y el frontend es HTML/CSS/JS sin frameworks. El código está
-escrito para leerse de arriba a abajo, sin AST.
+Está escrito en Rust con `axum` y `tokio`; el frontend es HTML/CSS/JS sin
+frameworks. El código está escrito para leerse de arriba a abajo, sin AST.
 
 **La documentación completa está en inglés**, en [`README.md`](README.md).
 Este archivo es solo un resumen para quien llegue desde el español.
@@ -14,24 +14,22 @@ Este archivo es solo un resumen para quien llegue desde el español.
 ## Correrlo
 
 ```bash
-uv sync
-uv run pyngo serve        # → http://127.0.0.1:5000
+cargo run --release -- serve   # → http://127.0.0.1:5000
 ```
 
 Compilar un archivo desde la terminal:
 
 ```bash
-uv run pyngo build examples/loop.pyn
-uv run pyngo check examples/loop.pyn
+cargo run --release -- build examples/loop.pyn
+cargo run --release -- check examples/loop.pyn
 ```
 
 ## Pruebas
 
 ```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright
+cargo test
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
 ```
 
 Las pruebas incluyen 300 programas aleatorios (semilla fija) que se compilan,

@@ -1,13 +1,13 @@
 # pyngo-run
 
-A small executor for the object code that Pyngo emits. The compiler stays in
-Python; this is the "what happens after the last phase" piece, written in Go
-with no dependencies outside the standard library.
+A small executor for the object code that Pyngo emits. The compiler is the
+Rust crate in `src/`; this is the "what happens after the last phase" piece,
+written in Go with no dependencies outside the standard library.
 
 ## Build and run
 
 ```bash
-uv run pyngo build examples/loop.pyn --json > loop.json   # from the repo root
+cargo run -- build examples/loop.pyn --json > loop.json   # from the repo root
 cd tools/pyngo-run
 go run . ../../loop.json
 ```
@@ -52,7 +52,7 @@ reported, never executed.
 ## The machine
 
 Only the instructions the compiler can emit are implemented, with the same
-semantics as `tests/differential/emulator.py`:
+semantics as `src/emulator.rs`:
 
 - `MOV` (`B0`–`BF`, `88`–`8B`, `A1`, `A3`, `C6`, `C7`)
 - `ADD` / `SUB` / `CMP` (`01`, `03`, `05`, `29`, `2B`, `2D`, `39`, `3B`,
@@ -72,9 +72,9 @@ go test ./...
 
 `testdata/loop.json` and `testdata/if.json` are compiled from
 `examples/loop.pyn` and `testdata/if.pyn`. The golden test checks the output
-and the exact instruction count reported by the Python emulator, so a
+and the exact instruction count reported by the Rust emulator, so a
 different decoding (a wrong displacement, a missing byte) fails the test.
 
 A one-off cross-check of 100 seeded random programs from
-`tests/differential/generator.py` produced identical output and final
+`tests/support/differential/generator.rs` produced identical output and final
 variables in both implementations.

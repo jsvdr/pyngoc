@@ -12,7 +12,7 @@ each instruction's length, its bytes, and its position anyway.
 
 ## Decision
 
-`encoder.py` encodes the instruction subset the compiler emits, using tables:
+`src/encoder.rs` encodes the instruction subset the compiler emits, using tables:
 
 - `MOV` (`88`/`89`/`8A`/`8B`/`A1`/`A3`/`B0`-`BF`/`C6`/`C7`),
 - `ADD`/`SUB`/`CMP` (`01`/`03`/`05`/`0D`… `80`/`81`/`83`),
@@ -30,7 +30,7 @@ their size is known before the target address is.
   show the exact byte of every instruction.
 - The instruction set is fixed: anything outside the tables raises
   `EncoderError`, which is a clear error instead of wrong bytes.
-- Every table entry is covered by a unit test in `tests/test_encoder.py`
+- Every table entry is covered by a unit test in `tests/encoder.rs`
   (hex and nibbles), and the whole pipeline is covered by the differential
   test.
 - Adding an instruction means touching three places (table, encoder branch,

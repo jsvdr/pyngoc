@@ -12,8 +12,9 @@ checks), and a second representation of the same grammar.
 
 ## Decision
 
-There is no AST. `parser.py` recognizes the grammar and reports errors; it
-returns `(bool, list[str])`. `semantic.py`, `ir.py` and `codegen.py` copy the
+There is no AST. `src/parser.rs` recognizes the grammar and reports errors; it
+returns `(bool, Vec<String>)`. `src/semantic.rs`, `src/ir.rs` and
+`src/codegen.rs` copy the
 parser's shape — the same method names, the same order — and walk the token
 list again with their own cursor.
 

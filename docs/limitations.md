@@ -21,7 +21,7 @@ list of what it does **not** do, with the reason and the workaround.
 
 ## Intermediate code
 
-`ir.py` is the simple back end: every expression is computed in `AX` and only
+`ir.rs` is the simple back end: every expression is computed in `AX` and only
 a **simple** right-hand operand is accepted (a variable, a number or
 `true`/`false`). Programs that need two live values — `a & (b @ c)`,
 `if (a @ 1) > 2` — make the IR panel report an error such as *"The right-hand
@@ -36,8 +36,10 @@ so the limitation belongs to the IR view, not to the compiler as a whole.
   register allocation. `i = i @ 1` reloads `i` from memory every time.
 - **No AST.** Each phase walks the tokens again (see
   [ADR 0001](adr/0001-no-ast.md)).
-- **Deep nesting** (`((((((…))))))`) can exhaust Python's recursion limit and
-  return HTTP 500 from the web app.
+- **Deep nesting** (`((((((…))))))`) stops at the parser depth guard
+  (`MAX_DEPTH = 200`) with `Line X: The program is nested too deeply.` The
+  later phases only run on a program the parser accepted, so the guard
+  protects them too.
 - **Only x86-16.** The object code targets real-mode DOS style (`INT 21H`,
   `MOV AH, 02H`); there is no ELF/PE executable writer, no linker and no
   `.COM` header.
@@ -47,5 +49,5 @@ so the limitation belongs to the IR view, not to the compiler as a whole.
 
 - The public demo runs on a free Render instance: it sleeps after inactivity
   and needs 30–50 s to answer the first request.
-- The Flask development server is the local default; production uses
-  `gunicorn` (see the `Dockerfile` and `render.yaml`).
+- One `axum`/`tokio` process serves both the API and the static files; the
+  `Dockerfile` and `render.yaml` deploy that same binary.

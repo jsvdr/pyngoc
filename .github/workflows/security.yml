@@ -11,32 +11,26 @@ permissions:
   contents: read
 
 jobs:
-  code-and-dependencies:
+  dependencies:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.12"
-          enable-cache: true
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Install dependencies
-        run: uv sync --locked
+      - uses: Swatinem/rust-cache@v2
 
-      # The lock file is the truth: audit exactly what the image installs.
+      # The lock file is the truth: audit exactly what the binary links.
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
       - name: Audit the locked dependencies
-        run: |
-          uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements-audit.txt
-          uvx pip-audit -r requirements-audit.txt
+        run: cargo audit
 
-      - name: Bandit
-        run: uvx bandit -q -r src/pyngo
-
-      - name: Semgrep
-        run: uvx semgrep --config p/python --error --quiet src/pyngo
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
 
   container:
     runs-on: ubuntu-latest
@@ -60,15 +54,16 @@ jobs:
             -p 127.0.0.1:5099:5000 pyngo:scan
           trap 'docker rm -f pyngo-smoke >/dev/null 2>&1 || true' EXIT
           for _ in $(seq 1 15); do
-            if curl -sf http://127.0.0.1:5099/healthz | grep -q '"ok"'; then
+            if curl -sf http://127.0.0.1:5099/healthz | grep -q '"status":"ok"'; then
               break
             fi
             sleep 1
           done
           curl -fsSI http://127.0.0.1:5099/healthz | grep -qi "X-Frame-Options: DENY"
           curl -fsSI http://127.0.0.1:5099/healthz | grep -qi "Content-Security-Policy:"
+          docker exec pyngo-smoke /app/pyngo healthcheck
 
-      # OS packages and Python wheels, as they land in the final layer.
+      # OS packages and the statically linked crates, as they land in the final layer.
       - name: Scan the image
         uses: aquasecurity/trivy-action@v0.36.0
         with:

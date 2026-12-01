@@ -4,6 +4,39 @@ All notable changes to this project are documented here. The format loosely
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — Rust rewrite
+
+### Changed
+
+- The whole implementation is now Rust (edition 2024): `src/*.rs` replaces
+  `src/pyngo/*.py`, and `tests/*.rs` replaces the `pytest` suite.
+- The web server uses `axum` + `tokio` instead of Flask + gunicorn. The
+  frontend files are embedded into the binary with `include_str!`.
+- `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
+  replace `ruff`, `pyright` and `pytest`.
+- The Docker image is a two-stage Rust build (`rust:1.85-bookworm` →
+  `debian:bookworm-slim`) and the `HEALTHCHECK` calls `pyngo healthcheck`
+  instead of `curl`.
+- `cargo-audit` and `cargo-fuzz` replace `pip-audit`, `bandit`, `semgrep` and
+  Atheris in CI.
+- The parser uses an explicit depth guard (`MAX_DEPTH = 200`) instead of
+  relying on Python's recursion limit.
+
+### Added
+
+- `pyngo healthcheck`: makes a `GET /healthz` request with the standard
+  library, so the container needs no extra package.
+- `fuzz/` with a `cargo-fuzz` target that runs every phase and the emulator.
+
+### Removed
+
+- Python packaging and tooling: `pyproject.toml`, `uv.lock`, `.python-version`,
+  `pyrightconfig.json`, the `uv`/`ruff`/`pytest` caches and the Atheris setup.
+
+The language, the messages, the IR, the object code, the HTTP JSON shapes and
+the CLI `--json` contract are unchanged; the existing tests were ported one by
+one to pin exactly the same behavior.
+
 ## [1.3.0] — 2026-11-26
 
 ### Added

@@ -2,13 +2,13 @@
 
 **A small compiler, one phase at a time.** Lexer → parser → semantic analysis
 → intermediate code → 16-bit x86 object code, with a projector-friendly web UI
-that shows every phase next to the next one.
+that shows every phase next to the next one. Written in Rust with `axum` and
+`tokio`.
 
 [![CI](https://github.com/jsvdr/pyngoc/actions/workflows/ci.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/ci.yml)
 [![Security](https://github.com/jsvdr/pyngoc/actions/workflows/security.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/security.yml)
 [![Fuzz](https://github.com/jsvdr/pyngoc/actions/workflows/fuzz.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/fuzz.yml)
-[![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Rust](https://img.shields.io/badge/rust-1.85%2B-orange)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ![Pyngo compiling examples/loop.pyn](docs/demo.gif)
@@ -23,16 +23,13 @@ instruction, with its address, its binary content and its hex.
 ```bash
 git clone https://github.com/jsvdr/pyngoc.git
 cd pyngoc
-uv sync
-uv run pyngo serve          # → http://127.0.0.1:5000
+cargo run --release -- serve     # → http://127.0.0.1:5000
 ```
-
-`uv` installs Python 3.12 from `.python-version` if you do not have it.
 
 Compile a file from the terminal:
 
 ```bash
-$ uv run pyngo build examples/loop.pyn
+$ cargo run --release -- build examples/loop.pyn
 Syntax OK
 Semantic OK
 IR
@@ -58,20 +55,29 @@ ADDRESS             HEX                 TEXT
 
 | Command | What it does |
 |---|---|
-| `uv run pyngo serve [--port 5001] [--debug]` | web UI (Flask development server) |
-| `uv run pyngo build <file>` | phases, IR table and object code |
-| `uv run pyngo check <file>` | lexer, parser and semantic analysis only |
-| `uv run pyngo --version` | version |
+| `cargo run -- serve [--port 5001] [--host 0.0.0.0] [--debug]` | web UI (axum + tokio) |
+| `cargo run -- build <file>` | phases, IR table and object code |
+| `cargo run -- build <file> --json` | one JSON object, for `pyngo-run` |
+| `cargo run -- check <file>` | lexer, parser and semantic analysis only |
+| `cargo run -- healthcheck` | ask the running server `/healthz` |
+| `cargo run -- --version` | version |
+
+For a binary you can move anywhere:
+
+```bash
+cargo build --release        # target/release/pyngo
+./target/release/pyngo serve
+```
 
 ## The pipeline
 
 | Phase | Module | Output |
 |---|---|---|
-| Tokens | `src/pyngo/lexer.py` | `<TKN INT int>`, `<TKN ID counter>`, … |
-| Syntax | `src/pyngo/parser.py` | `Syntax OK` or `Line X: …` |
-| Semantics | `src/pyngo/semantic.py` | `Semantic OK` + symbol table |
-| Intermediate code | `src/pyngo/ir.py` | `NAME / OPERATOR / ATTRIBUTE` rows |
-| Object code | `src/pyngo/codegen.py` + `encoder.py` | `ADDRESS / CONTENT / HEX` rows |
+| Tokens | `src/lexer.rs` | `<TKN INT int>`, `<TKN ID counter>`, … |
+| Syntax | `src/parser.rs` | `Syntax OK` or `Line X: …` |
+| Semantics | `src/semantic.rs` | `Semantic OK` + symbol table |
+| Intermediate code | `src/ir.rs` | `NAME / OPERATOR / ATTRIBUTE` rows |
+| Object code | `src/codegen.rs` + `src/encoder.rs` | `ADDRESS / CONTENT / HEX` rows |
 
 Each GUI button (`TOKENS`, `Parser`, `Semantic`, `IR`, `OBJECT CODE`) re-runs
 the phases from the source and stops at the first one that fails. Success is
@@ -98,31 +104,30 @@ divides by 10 and writes the two digits with `INT 21H` / `AH=02H` through a
 
 Jumps are always near, and they are assembled in two passes: the first one
 computes the address of every label, the second one encodes the relative
-offset. `encoder.py` owns the tables (ModR/M composition included) and raises
-`EncoderError` for anything outside the emitted subset.
+offset. `src/encoder.rs` owns the tables (ModR/M composition included) and
+returns `EncoderError` for anything outside the emitted subset.
 
 ## Tests
 
 ```bash
-uv run pytest        # 432 tests
+cargo test
 ```
 
-- `tests/test_compiler.py` — the contract of the front end, with exact
-  messages.
-- `tests/test_encoder.py` — every encoding, in hex and in nibbles.
-- `tests/test_codegen.py` — addresses, bytes, jumps and the two examples above.
-- `tests/test_differential.py` — 300 programs from a fixed seed are compiled,
-  executed in a small x86-16 emulator and compared with an independent
-  reference interpreter: printed text **and** final variable values. The
-  emulator keeps data and stack in separate segments, like real mode.
-- `tests/test_app.py` — the headers, the 64 KB limit and the JSON errors.
-- `tests/test_cli.py` — the `--json` form that `pyngo-run` consumes.
+- `tests/compiler.rs` — the contract of the front end, with exact messages.
+- `tests/encoder.rs` — every encoding, in hex and in nibbles.
+- `tests/codegen.rs` — addresses, bytes, jumps and the two examples above.
+- `tests/differential_test.rs` — 300 programs from a fixed seed are compiled,
+  executed in a small x86-16 emulator (`src/emulator.rs`) and compared with an
+  independent reference interpreter (`tests/support/differential/`): printed
+  text **and** final variable values. The emulator keeps data and stack in
+  separate segments, like real mode.
+- `tests/app.rs` — the headers, the 64 KB limit and the JSON errors.
+- `tests/cli.rs` — the `--json` form that `pyngo-run` consumes.
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright        # strict
-uv run pre-commit run --all-files
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+pre-commit run --all-files
 ```
 
 ## Security
@@ -130,11 +135,11 @@ uv run pre-commit run --all-files
 The web app has a small attack surface and is treated that way:
 
 - **No code execution.** A pasted program is lexed, parsed and compiled; it is
-  never executed by Python. The only executor is the x86 emulator in the
-  tests.
-- **Input limits.** 64 KB per request body (`MAX_CONTENT_LENGTH`) answered
-  with a JSON `413`; deeply nested programs and literals that do not fit in
-  16 bits answered with a JSON `400` or a normal `TYPE ERROR`.
+  never executed by the server. The only executor is the x86 emulator used by
+  the tests and the fuzzer.
+- **Input limits.** 64 KB per request body, answered with a JSON `413`;
+  deeply nested programs answered with a normal syntax error; literals that do
+  not fit in 16 bits answered with a `TYPE ERROR`.
 - **Browser hardening.** A strict `Content-Security-Policy`
   (`default-src 'none'`, no inline script), `X-Content-Type-Options:
   nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
@@ -146,10 +151,9 @@ The web app has a small attack surface and is treated that way:
   docker run --read-only --tmpfs /tmp -p 5000:5000 pyngo
   ```
 
-- **CI.** `pip-audit` against the exported lock, `bandit`, `semgrep`
-  (`p/python`), a Trivy scan of the image (HIGH/CRITICAL, fixed only) and an
-  Atheris run that sends arbitrary text through every phase and into the
-  emulator.
+- **CI.** `cargo audit` against `Cargo.lock`, `cargo clippy`, a Trivy scan of
+  the image (HIGH/CRITICAL, fixed only) and a `cargo-fuzz` run that sends
+  arbitrary text through every phase and into the emulator.
 
 [`SECURITY.md`](SECURITY.md) has the threat model and how to report a
 problem.
@@ -160,7 +164,7 @@ problem.
 them:
 
 ```bash
-uv run pyngo build examples/loop.pyn --json > loop.json
+cargo run -- build examples/loop.pyn --json > loop.json
 cd tools/pyngo-run
 go run . ../../loop.json        # prints 03
 go run . -vars ../../loop.json  # also prints i = 3, TENS = 0, ONES = 3
@@ -170,8 +174,8 @@ It is a small 8086 executor for exactly the instructions the compiler emits:
 64 KB data and stack segments, `MOV`/`ADD`/`SUB`/`CMP`/`MUL`/`DIV`,
 `PUSH`/`POP`, jumps, `CALL`/`RET`, `INT 21H` with `AH=02H` and `HLT`. It has
 no dependency outside the Go standard library, and its golden tests compare
-the output **and** the instruction count with the Python emulator, so a
-decoding difference cannot pass unnoticed.
+the output **and** the instruction count with the Rust emulator, so a decoding
+difference cannot pass unnoticed.
 
 ## Documentation
 
@@ -181,7 +185,7 @@ decoding difference cannot pass unnoticed.
 | [`docs/errors.md`](docs/errors.md) | how each error is detected, as pseudocode |
 | [`docs/architecture.md`](docs/architecture.md) | modules, data crossing each boundary, Mermaid diagram |
 | [`docs/limitations.md`](docs/limitations.md) | everything the compiler does not do |
-| [`docs/adr/`](docs/adr) | five architecture decision records |
+| [`docs/adr/`](docs/adr) | architecture decision records |
 | [`CHANGELOG.md`](CHANGELOG.md) | versions |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | setup, style, commit prefixes |
 
@@ -196,10 +200,10 @@ docker run -p 5000:5000 pyngo
 docker run --read-only --tmpfs /tmp -p 5000:5000 pyngo
 ```
 
-The image is two stages: `ghcr.io/astral-sh/uv` resolves and installs the
-dependencies, then a slim `python:3.12-slim` runs `gunicorn` as the unprivileged
-user `pyngo` (uid 10001) on `$PORT` (5000 by default), with a `HEALTHCHECK`
-that polls `/healthz` (`{"status": "ok"}`).
+The image is two stages: `rust:1.85-bookworm` builds the release binary, then a
+slim `debian:bookworm-slim` runs it as the unprivileged user `pyngo`
+(uid 10001) on `$PORT` (5000 by default), with a `HEALTHCHECK` that calls
+`pyngo healthcheck` (no `curl` in the image).
 
 [`render.yaml`](render.yaml) deploys the same image as a Render web service
 with a health check. The free plan sleeps after inactivity, so the first
@@ -209,11 +213,12 @@ milliseconds.
 ## Project layout
 
 ```text
-src/pyngo/   tokens.py cursor.py lexer.py parser.py semantic.py
-             ir.py encoder.py codegen.py app.py cli.py
+src/         tokens.rs cursor.rs lexer.rs parser.rs semantic.rs
+             symbols.rs ir.rs encoder.rs codegen.rs emulator.rs app.rs cli.rs main.rs
 web/         index.html script.js style.css
-tests/       test_compiler.py test_encoder.py test_codegen.py test_app.py
-             test_cli.py test_differential.py differential/ fuzz/
+tests/       compiler.rs encoder.rs codegen.rs app.rs cli.rs
+             differential_test.rs support/differential/
+fuzz/        Cargo.toml fuzz_targets/fuzz_compiler.rs corpus/ pyngo.dict
 tools/       pyngo-run/ (Go executor: main.go object.go machine.go)
 docs/        grammar.md errors.md architecture.md limitations.md adr/ demo.gif
 examples/    loop.pyn
@@ -226,12 +231,12 @@ pull requests were reviewed by a human. Nothing here is trusted because a
 model produced it:
 
 - every encoding is checked against the instruction tables by a unit test
-  (`tests/test_encoder.py`, hex and nibbles);
+  (`tests/encoder.rs`, hex and nibbles);
 - the object code is checked by a differential test that runs 300 seeded
   random programs in an emulator and compares the result with an independent
-  reference interpreter (`tests/test_differential.py`);
-- `ruff`, `ruff format`, `pyright --strict` and `pytest` run in CI on Python
-  3.12, 3.13 and 3.14.
+  reference interpreter (`tests/differential_test.rs`);
+- `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
+  run in CI on stable and on the 1.85 minimum.
 
 Suggestions that did not survive those checks were discarded; the commit
 history keeps the fixes.

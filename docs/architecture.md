@@ -1,18 +1,18 @@
 # Architecture
 
-Pyngo is a chain of seven small modules. Each one receives what the previous
-one produced and returns a simple value: a list of tokens, a boolean, a
-dictionary, a list of rows. Nothing is shared through global state, so every
+Pyngo is a chain of small modules. Each one receives what the previous one
+produced and returns a simple value: a vector of tokens, a boolean, a symbol
+table, a vector of rows. Nothing is shared through global state, so every
 phase can be tested on its own.
 
 ```mermaid
 flowchart LR
-    source["source text<br/>(.pyn)"] --> lexer["lexer.py<br/>tokenize()"]
-    lexer --> parser["parser.py<br/>Parser.analyze()"]
-    parser --> semantic["semantic.py<br/>SemanticAnalyzer.analyze()"]
-    semantic --> ir["ir.py<br/>generate_ir()"]
-    semantic --> codegen["codegen.py<br/>generate_object_code()"]
-    codegen --> encoder["encoder.py<br/>encode() / encode_jump()"]
+    source["source text<br/>(.pyn)"] --> lexer["lexer.rs<br/>tokenize()"]
+    lexer --> parser["parser.rs<br/>Parser::analyze()"]
+    parser --> semantic["semantic.rs<br/>SemanticAnalyzer::analyze()"]
+    semantic --> ir["ir.rs<br/>generate_ir()"]
+    semantic --> codegen["codegen.rs<br/>generate_object_code()"]
+    codegen --> encoder["encoder.rs<br/>encode() / encode_jump()"]
     encoder --> object["16-bit x86 bytes"]
     ir --> panels["web/ panels"]
     object --> panels
@@ -22,19 +22,19 @@ flowchart LR
 
 | Phase | Input | Output |
 |---|---|---|
-| `lexer.py` | source text | `list[Token]`, `list[str]` errors |
-| `parser.py` | tokens | `(bool, list[str])` — `Syntax OK` or messages |
-| `semantic.py` | tokens | `(bool, list[str])` + `dict[str, str]` symbol table |
-| `ir.py` | symbol table + tokens | rows `(name, operator, attribute)` |
-| `codegen.py` | tokens + symbol table | DATA and CODE panel rows |
-| `encoder.py` | mnemonic + operands | `list[int]` bytes |
+| `lexer.rs` | source text | `(Vec<Token>, Vec<String>)` |
+| `parser.rs` | tokens | `(bool, Vec<String>)` — `Syntax OK` or messages |
+| `semantic.rs` | tokens | `(bool, Vec<String>)` + `SymbolTable` |
+| `ir.rs` | symbol table + tokens | rows `(name, operator, attribute)` |
+| `codegen.rs` | tokens + symbol table | DATA and CODE panel rows |
+| `encoder.rs` | mnemonic + operands | `Vec<u8>` bytes |
 
 ## The token cursor
 
-`cursor.py` holds the four methods the four token walkers share
+`cursor.rs` holds the four methods the token walkers share
 (`current_token`, `current_is`, `advance`, `advance_if`). `Parser`,
-`SemanticAnalyzer`, `IRGenerator` and `CodeGenerator` inherit from it and add
-their own grammar methods, with the same names as the productions in
+`SemanticAnalyzer`, `IRGenerator` and `CodeGenerator` own one and add their
+own grammar methods, with the same names as the productions in
 [`grammar.md`](grammar.md).
 
 Because there is no AST, each walker re-reads the token list from the
@@ -46,18 +46,18 @@ generators emit. That is the price of not maintaining a tree; see
 
 The same language has two outputs:
 
-- **`ir.py`** builds lines of text (`MOV AX, a`) and splits them into the
+- **`ir.rs`** builds lines of text (`MOV AX, a`) and splits them into the
   three columns of the IR panel. It is the didactic view of the assembly.
-- **`codegen.py`** builds `Instruction` / `Jump` / `Label` objects and calls
-  `encoder.py` to turn each one into bytes. Jumps are resolved in two passes,
-  because their size depends on the distance.
+- **`codegen.rs`** builds `Instruction` / `Jump` / `Label` objects and calls
+  `encoder.rs` to turn each one into bytes. Jumps are resolved in two passes,
+  because their offset depends on the final position.
 
 Both walk the tokens in the same order, so their output is directly
 comparable in the GUI.
 
 ## Web layer
 
-`app.py` is a Flask app with one route per phase:
+`app.rs` is an `axum` router with one route per phase:
 
 | Route | Runs |
 |---|---|
@@ -67,6 +67,7 @@ comparable in the GUI.
 | `POST /ir` | … + IR generator |
 | `POST /object` | … + object code generator |
 | `GET /healthz` | nothing (liveness probe) |
+| `GET /`, `/script.js`, `/style.css` | embedded static files |
 
 Each route re-runs the previous phases from the source, so a broken program
 always stops at the phase that found the problem. The frontend

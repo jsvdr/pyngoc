@@ -1,7 +1,7 @@
 # Pyngo grammar
 
-Each rule is a method with the same name in `parser.py`
-and `semantic.py`.
+Each rule is a method with the same name in `src/parser.rs`
+and `src/semantic.rs`.
 
 ```text
 PROGRAM     → { DECL_LIST }

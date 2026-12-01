@@ -11,26 +11,28 @@ reproduce it. We will respond within 90 days.
 
 ## Scope
 
-- `src/pyngo/app.py` — the HTTP surface (`127.0.0.1:5000` locally, `0.0.0.0`
-  in containers)
-- `src/pyngo/{lexer,parser,semantic,ir,codegen,encoder}.py` — they receive the
-  pasted text indirectly and must not raise on it
+- `src/app.rs` — the HTTP surface (`127.0.0.1:5000` locally, `0.0.0.0` in
+  containers)
+- `src/{lexer,parser,semantic,ir,codegen,encoder}.rs` — they receive the
+  pasted text indirectly and must not panic on it
 - `web/` — the page that sends the text
-- Dependencies pinned in `pyproject.toml` / `uv.lock`
+- Dependencies pinned in `Cargo.toml` / `Cargo.lock`
 - `Dockerfile` — the image that runs it
 
 ## What the app does with untrusted input
 
-1. Flask rejects a body over 64 KB with a JSON `413` before the view runs.
+1. The body reader rejects anything over 64 KB with a JSON `413`.
 2. `read_source` accepts only a JSON object with a string `source`; anything
    else is a JSON `400`.
 3. The text goes through lexer → parser → semantic → IR → object code. User
-   programs are **never executed** by Python: the only executor in the
-   repository is the x86-16 emulator under `tests/`.
+   programs are **never executed** by the server: the only executor in the
+   repository is the x86-16 emulator (`src/emulator.rs`) used by the tests and
+   the fuzzer.
 4. A deeply nested expression is a syntax error
-   (`Line X: The program is nested too deeply.`), not a crash.
+   (`Line X: The program is nested too deeply.`), not a stack overflow: the
+   parser has an explicit depth guard (`MAX_DEPTH = 200`).
 5. A number that does not fit in 16 bits is a type error; the check looks at
-   the length first, so `int()` never sees a 5000-digit string.
+   the length first, so a 5000-digit literal never reaches the integer parser.
 
 ## Threat model
 
@@ -40,14 +42,14 @@ reproduce it. We will respond within 90 days.
 | Clickjacking | `X-Frame-Options: DENY` and `frame-ancestors 'none'`. |
 | MIME sniffing | `X-Content-Type-Options: nosniff`. |
 | Leaking the URL of a pasted program | `Referrer-Policy: no-referrer`; analysis answers use `Cache-Control: no-store`. |
-| Huge request body | `MAX_CONTENT_LENGTH = 64 KB` → JSON `413`. |
-| Deep recursion / stack exhaustion | Caught in `Parser.analyze`; the HTTP layer also maps any escaped `RecursionError` to a JSON `400`. |
-| Huge integer literal | Length check before conversion → `TYPE ERROR`, never `ValueError`. |
-| Code execution through the debugger | `FLASK_DEBUG` is off by default and the app listens on `127.0.0.1`. Never set it in production. |
-| Compromised dependency | `pip-audit` audits the exported lock in CI; Trivy scans the built image. |
+| Huge request body | 64 KB limit → JSON `413`. |
+| Deep recursion / stack exhaustion | The parser depth guard returns `Line X: The program is nested too deeply.` |
+| Huge integer literal | Length check before conversion → `TYPE ERROR`, never a panic. |
+| Code execution through a debugger | There is no debugger in the server; `--debug` is accepted for compatibility and does nothing. The app listens on `127.0.0.1` by default. |
+| Compromised dependency | `cargo audit` checks `Cargo.lock` in CI; Trivy scans the built image. |
 | Vulnerable base image | The same Trivy job fails on HIGH/CRITICAL fixes, and the base image is rebuilt on every push. |
 | Container breakout | The image runs as uid 10001, needs no writable path and can run with `--read-only --tmpfs /tmp`. |
-| Malformed input crashing a phase | An Atheris target sends arbitrary bytes through every phase and into the emulator; CI runs it for two minutes per push and ten per week. |
+| Malformed input crashing a phase | A `cargo-fuzz` target sends arbitrary bytes through every phase and into the emulator; CI runs it for two minutes per push and ten per week. |
 
 ## Known limitations (honest list)
 
@@ -58,18 +60,15 @@ reproduce it. We will respond within 90 days.
   still takes CPU proportional to its size (milliseconds, not seconds).
 - **No WAF and no TLS termination in the app.** Render (or the reverse proxy
   in front) terminates TLS; HSTS is sent by the app.
-- **The fuzzer has not proven absence of bugs.** The target has run for
-  hundreds of thousands of executions without a crash after the two fixes
-  above, which is evidence, not a proof.
+- **The fuzzer has not proven absence of bugs.** It is evidence, not a proof.
 
 ## Verifying the controls yourself
 
 ```bash
-uv run pytest tests/test_app.py          # headers, 413, 400, no-store
-uv sync --group fuzz
-uv run python tests/fuzz/fuzz_compiler.py -max_total_time=60 tests/fuzz/corpus
-uvx bandit -q -r src/pyngo
-uvx semgrep --config p/python --error src/pyngo
+cargo test --test app                 # headers, 413, 400, no-store
+cargo install cargo-audit --locked
+cargo audit
+cargo fuzz run fuzz_compiler -- -max_total_time=60 -dict=fuzz/pyngo.dict
 ```
 
 The CI workflows are [`.github/workflows/security.yml`](.github/workflows/security.yml)

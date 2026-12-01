@@ -14,7 +14,7 @@ a stack frame layout, which is a lot of machinery for a teaching compiler.
 One accumulator: `AX`. A statement loads its left operand into `AX`, applies
 each operator to `AX`, and stores the result. When an operator needs the
 left-hand value alive while the right-hand side is evaluated (a mixed
-precedence such as `a @ b & c`, or a division), `codegen.py` pushes `AX`,
+precedence such as `a @ b & c`, or a division), `src/codegen.rs` pushes `AX`,
 computes the right side, moves it to `BX`, pops the old value and combines the
 two.
 

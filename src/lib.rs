@@ -1,0 +1,21 @@
+//! Pyngo: a small multi-phase compiler for a typed teaching language.
+//!
+//! The pipeline is lexer -> parser -> semantic analyzer -> IR / object code.
+//! There is no AST: every phase walks the token list again, which keeps each
+//! module readable on its own.
+
+pub mod app;
+pub mod cli;
+pub mod codegen;
+pub mod cursor;
+pub mod emulator;
+pub mod encoder;
+pub mod ir;
+pub mod lexer;
+pub mod parser;
+pub mod semantic;
+pub mod symbols;
+pub mod tokens;
+
+/// Version shown by `pyngo --version`, taken from Cargo.toml.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

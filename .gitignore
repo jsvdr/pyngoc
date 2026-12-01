@@ -1,23 +1,7 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Pytest
-.pytest_cache/
-
-# Virtualenv
-.venv/
-venv/
-ENV/
-
-# Ruff
-.ruff_cache/
-
-# Dist
-dist/
-build/
-*.egg-info/
+# Rust
+/target/
+/fuzz/target/
+**/*.rs.bk
 
 # OS / editors
 .DS_Store

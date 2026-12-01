@@ -12,10 +12,10 @@ test agree with the bug.
 
 ## Decision
 
-`tests/test_differential.py` generates 300 programs from a fixed seed, compiles
-them, runs the bytes in a small x86-16 emulator
-(`tests/differential/emulator.py`) and compares the result with an independent
-reference interpreter (`tests/differential/reference.py`):
+`tests/differential_test.rs` generates 300 programs from a fixed seed, compiles
+them, runs the bytes in a small x86-16 emulator (`src/emulator.rs`) and compares
+the result with an independent reference interpreter
+(`tests/support/differential/reference.rs`):
 
 - the text written through `INT 21H` / `AH=02H`, and
 - the final value of every variable in the data segment.

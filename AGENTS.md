@@ -6,33 +6,37 @@ ceremony.
 
 ## Stack and commands
 
-- Backend: Python 3.12 + Flask (`uv sync`).
-- Server: `uv run pyngo serve` → `http://127.0.0.1:5000`.
-- Lint/format: `uv run ruff check .` and `uv run ruff format --check .`.
-- Types: `uv run pyright` in `strict` mode (config in `pyrightconfig.json`).
-- Tests: `uv run pytest -q` (must always pass; smoke tests live in
-  `tests/test_compiler.py`).
-- CLI: `uv run pyngo build examples/loop.pyn`.
-- Frontend: vanilla HTML/CSS/JS served by Flask. Flask runs on `:5000`.
+- Backend: Rust 1.85 (edition 2024) + `axum` + `tokio`.
+- Server: `cargo run -- serve` → `http://127.0.0.1:5000`.
+- Lint/format: `cargo fmt --check` and
+  `cargo clippy --all-targets -- -D warnings`.
+- Tests: `cargo test` (must always pass; smoke tests live in
+  `tests/compiler.rs`).
+- CLI: `cargo run -- build examples/loop.pyn`.
+- Frontend: vanilla HTML/CSS/JS embedded into the binary with `include_str!`.
+  The server listens on `:5000`.
 
 ## Tests are part of the contract
 
-- `tests/test_compiler.py` pins the exact messages of the front end.
-- `tests/test_encoder.py` pins every encoding, in hex and in nibbles.
-- `tests/test_codegen.py` pins addresses, bytes and the two examples.
-- `tests/test_differential.py` compiles 300 seeded random programs, runs the
-  bytes in `tests/differential/emulator.py` and compares them with
-  `tests/differential/reference.py` (output and final variables).
+- `tests/compiler.rs` pins the exact messages of the front end.
+- `tests/encoder.rs` pins every encoding, in hex and in nibbles.
+- `tests/codegen.rs` pins addresses, bytes and the two examples.
+- `tests/differential_test.rs` compiles 300 seeded random programs, runs the
+  bytes in `src/emulator.rs` and compares them with
+  `tests/support/differential/reference.rs` (output and final variables).
   The emulator is a test tool for the emitted subset, not a general one.
+- `tests/app.rs` pins the HTTP headers, the 64 KB limit and the JSON shapes.
+- `tests/cli.rs` pins the `--json` contract used by `tools/pyngo-run`.
 
 ## Conventions (do not change without asking)
 
 - Everything in the repository is in English: identifiers, comments, error
   messages, UI, docs and commits. The language keywords are already English
   (`if`, `while`, `print`, `int`, `bool`, `true`, `false`).
-- No AST: the parser only recognizes (no `return Node`, no `tree.py`). The
+- No AST: the parser only recognizes (no node types, no `tree.rs`). The
   semantic analyzer copies the parser's shape and returns types
-  (`"int"`/`"bool"`, `None` = unknown because of an earlier error).
+  (`Option<&str>`: `Some("int")`/`Some("bool")`, `None` = unknown because of
+  an earlier error).
 - The duplication between `var_decl` and `assignment` is intentional: each
   method reads on its own and mirrors its production. Do not extract helpers
   without being asked.
@@ -41,10 +45,11 @@ ceremony.
   `Line X: OBJECT CODE ERROR: ...`. Tests compare them exactly.
 - Grammar with `@ # & |` and `{}`, `;`. Do not change operators or
   productions without explicit confirmation.
-- `symbol_table[name] = data_type` is stored even after a type error; the
-  early return only happens on redeclaration. `line` is captured BEFORE
-  consuming the expression. Do not "optimize" this: it avoids cascading
-  errors.
+- A symbol is stored even after a type error; the early return only happens on
+  redeclaration. `line` is captured BEFORE consuming the expression. Do not
+  "optimize" this: it avoids cascading errors.
+- The symbol table keeps insertion order (`SymbolTable` wraps a `Vec`), because
+  DATA and IR order are observable.
 - GUI: fixed 1920×1080 base scaled with `zoom`; PROGRAMS/TOKENS on top
   (528px each) and PARSER/SEMANTIC (784px); below, IR and OBJECT CODE at 50%
   each (928px), with DATA above and CODE below.

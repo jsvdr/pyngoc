@@ -8,44 +8,41 @@ that the code must be explainable out loud, line by line.
 ```bash
 git clone https://github.com/jsvdr/pyngoc.git
 cd pyngoc
-uv sync
-uv run pre-commit install
+cargo test
+pre-commit install
 ```
 
-`uv sync` creates `.venv` with Python 3.12 (from `.python-version`) and
-installs the dev group.
+The project needs Rust 1.85 or newer (edition 2024) and `cargo`.
 
 ## Before opening a pull request
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright
-uv run pytest
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
 ```
 
-All four must pass. `pre-commit` runs the same tools for you; CI repeats them
-on Python 3.12, 3.13 and 3.14.
+All three must pass. `pre-commit` runs the same commands for you; CI repeats
+them on stable and on the 1.85 minimum.
 
 The security jobs are cheap to reproduce:
 
 ```bash
-uv export --frozen --no-dev --no-emit-project --format requirements-txt -o /tmp/req.txt
-uvx pip-audit -r /tmp/req.txt
-uvx bandit -q -r src/pyngo
-uvx semgrep --config p/python --error src/pyngo
+cargo install cargo-audit --locked
+cargo audit
 ```
 
 ## Fuzzing
 
 ```bash
-uv sync --group fuzz
-uv run python tests/fuzz/fuzz_compiler.py -max_total_time=60 tests/fuzz/corpus
+rustup toolchain install nightly
+cargo install cargo-fuzz --locked
+cargo fuzz run fuzz_compiler -- -max_total_time=60 -dict=fuzz/pyngo.dict
 ```
 
-Every phase must answer with an error, never with a traceback. If it crashes,
-the input is written as `crash-*`: fix the bug, then copy that file into
-`tests/fuzz/corpus/` so it is tried again on every run.
+Every phase must answer with an error, never with a panic. If it crashes, the
+input is written under `fuzz/artifacts/fuzz_compiler/`: fix the bug, then copy
+that file into `fuzz/corpus/fuzz_compiler/` so it is tried again on every run.
 
 ## The Go executor
 
@@ -63,8 +60,8 @@ Its golden files are real compiler output; regenerate them when the object
 code changes:
 
 ```bash
-uv run pyngo build examples/loop.pyn --json > tools/pyngo-run/testdata/loop.json
-uv run pyngo build tools/pyngo-run/testdata/if.pyn --json > tools/pyngo-run/testdata/if.json
+cargo run -- build examples/loop.pyn --json > tools/pyngo-run/testdata/loop.json
+cargo run -- build tools/pyngo-run/testdata/if.pyn --json > tools/pyngo-run/testdata/if.json
 ```
 
 Then update the expected output and step count in `machine_test.go`.
@@ -74,10 +71,10 @@ Then update the expected output and step count in `machine_test.go`.
 - Everything in the repository is in English: identifiers, comments, error
   messages, UI text, documentation and commit messages.
 - Comments explain *why*, in one line, next to the line they describe.
-- No new dependency without a reason: the only runtime ones are Flask and
-  gunicorn.
-- The duplication between `var_decl` and `assignment`, and between the four
-  token walkers, is intentional. Each method reads like its production.
+- No new dependency without a reason: the only runtime ones are `axum`,
+  `tokio`, `serde` and `serde_json`.
+- The duplication between `var_decl` and `assignment`, and between the token
+  walkers, is intentional. Each method reads like its production.
 - Fixed messages (`Syntax OK`, `Semantic OK`, `Line X: TYPE ERROR: …`) are
   compared by tests. Do not reword them casually.
 
@@ -91,18 +88,18 @@ fix: read the print argument through BP
 refactor: rename the encoder tables
 test: cover 8-bit division
 docs: explain the IR limitations
-ci: cache the uv environment
-build: pin Python 3.12
+ci: cache the cargo registry
+build: pin Rust 1.85
 ```
 
 ## Adding a language feature
 
 1. Update [`docs/grammar.md`](docs/grammar.md).
-2. Update `src/pyngo/parser.py` and `src/pyngo/semantic.py` (same shape).
-3. Update `src/pyngo/ir.py` and `src/pyngo/codegen.py`.
+2. Update `src/parser.rs` and `src/semantic.rs` (same shape).
+3. Update `src/ir.rs` and `src/codegen.rs`.
 4. Add a unit test in `tests/` and, if the feature changes the semantics, a
-   program shape in `tests/differential/generator.py`.
-5. Run the four commands above.
+   program shape in `tests/support/differential/generator.rs`.
+5. Run the three commands above.
 
 ## Reporting bugs
 

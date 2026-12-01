@@ -57,8 +57,9 @@ ADDRESS             HEX                 TEXT
 |---|---|
 | `cargo run -- serve [--port 5001] [--host 0.0.0.0] [--debug]` | web UI (axum + tokio) |
 | `cargo run -- build <file>` | phases, IR table and object code |
-| `cargo run -- build <file> --json` | one JSON object, for `pyngo-run` |
+| `cargo run -- build <file> --json` | one JSON object, for `pyngo run` |
 | `cargo run -- check <file>` | lexer, parser and semantic analysis only |
+| `cargo run -- run [--vars] [--steps N] [--quiet] <file.json>` | execute the object code |
 | `cargo run -- healthcheck` | ask the running server `/healthz` |
 | `cargo run -- --version` | version |
 
@@ -122,12 +123,12 @@ cargo test
   text **and** final variable values. The emulator keeps data and stack in
   separate segments, like real mode.
 - `tests/app.rs` — the headers, the 64 KB limit and the JSON errors.
-- `tests/cli.rs` — the `--json` form that `pyngo-run` consumes.
+- `tests/cli.rs` — the `--json` form and the `run` command that consumes it.
 
 ```bash
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
+make verify                # fmt + clippy + test, the same as CI
 pre-commit run --all-files
+cargo audit                # needs cargo install cargo-audit --locked
 ```
 
 ## Security
@@ -135,16 +136,24 @@ pre-commit run --all-files
 The web app has a small attack surface and is treated that way:
 
 - **No code execution.** A pasted program is lexed, parsed and compiled; it is
-  never executed by the server. The only executor is the x86 emulator used by
-  the tests and the fuzzer.
+  never executed by the server. The x86 emulator is used by the tests, the
+  fuzzer and the explicit `pyngo run` command; the HTTP handlers never call it.
 - **Input limits.** 64 KB per request body, answered with a JSON `413`;
   deeply nested programs answered with a normal syntax error; literals that do
   not fit in 16 bits answered with a `TYPE ERROR`.
 - **Browser hardening.** A strict `Content-Security-Policy`
   (`default-src 'none'`, no inline script), `X-Content-Type-Options:
   nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
-  `Permissions-Policy`, HSTS and `Cache-Control: no-store` on analysis
-  answers. The UI paints with `textContent`, never `innerHTML`.
+  `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
+  `Cross-Origin-Resource-Policy`, `X-Permitted-Cross-Domain-Policies: none`,
+  HSTS and `Cache-Control: no-store` on analysis answers. Every response,
+  including the 404, carries them.
+- **No indexable junk.** Unknown paths get a small 404 page with
+  `<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`.
+- **security.txt.** `/.well-known/security.txt` (RFC 9116) points to the
+  private advisory form and to `SECURITY.md`; rotate `Expires` before it
+  lapses. The page sets no cookies, loads no third party, and the UI paints
+  with `textContent`, never `innerHTML`.
 - **Container.** It runs as an unprivileged user and needs no writable path:
 
   ```bash
@@ -152,30 +161,40 @@ The web app has a small attack surface and is treated that way:
   ```
 
 - **CI.** `cargo audit` against `Cargo.lock`, `cargo clippy`, a Trivy scan of
-  the image (HIGH/CRITICAL, fixed only) and a `cargo-fuzz` run that sends
-  arbitrary text through every phase and into the emulator.
+  the image (HIGH/CRITICAL, fixed only), a `cargo-fuzz` run that sends
+  arbitrary text through every phase and into the emulator, an OpenSSF
+  Scorecard run, and a check that `security.txt` does not expire within 30
+  days. Actions are pinned by commit SHA.
 
 [`SECURITY.md`](SECURITY.md) has the threat model and how to report a
 problem.
 
-## Run the object code (Go)
+## Run the object code
 
-`pyngo build` stops at bytes. [`tools/pyngo-run`](tools/pyngo-run) executes
-them:
+`pyngo build` stops at bytes; `pyngo run` executes them:
 
 ```bash
 cargo run -- build examples/loop.pyn --json > loop.json
-cd tools/pyngo-run
-go run . ../../loop.json        # prints 03
-go run . -vars ../../loop.json  # also prints i = 3, TENS = 0, ONES = 3
+cargo run -- run loop.json         # prints 03
+cargo run -- run --vars loop.json  # also prints i = 3, TENS = 0, ONES = 3
 ```
 
-It is a small 8086 executor for exactly the instructions the compiler emits:
-64 KB data and stack segments, `MOV`/`ADD`/`SUB`/`CMP`/`MUL`/`DIV`,
-`PUSH`/`POP`, jumps, `CALL`/`RET`, `INT 21H` with `AH=02H` and `HLT`. It has
-no dependency outside the Go standard library, and its golden tests compare
-the output **and** the instruction count with the Rust emulator, so a decoding
-difference cannot pass unnoticed.
+`run` reads the same JSON as `pyngo build --json` and `POST /object` (from a
+file or stdin). It is the same 8086 executor as `src/emulator.rs`, restricted
+to the instructions the compiler emits: 64 KB data and stack segments,
+`MOV`/`ADD`/`SUB`/`CMP`/`MUL`/`DIV`, `PUSH`/`POP`, jumps, `CALL`/`RET`,
+`INT 21H` with `AH=02H` and `HLT`. The golden tests in `tests/cli.rs` check
+the output **and** the instruction count, so a decoding difference cannot pass
+unnoticed.
+
+| Flag | Meaning |
+|---|---|
+| `--vars` | print the final variables to stderr |
+| `--steps N` | instruction budget (default 200000) |
+| `--quiet` | discard the program output |
+
+Exit codes: `0` ok, `1` runtime error (division by zero, bad opcode, step
+limit), `2` usage or invalid input.
 
 ## Documentation
 
@@ -185,6 +204,7 @@ difference cannot pass unnoticed.
 | [`docs/errors.md`](docs/errors.md) | how each error is detected, as pseudocode |
 | [`docs/architecture.md`](docs/architecture.md) | modules, data crossing each boundary, Mermaid diagram |
 | [`docs/limitations.md`](docs/limitations.md) | everything the compiler does not do |
+| [`docs/security.md`](docs/security.md) | what is enforced here and what belongs to DNS/AWS/GitHub settings |
 | [`docs/adr/`](docs/adr) | architecture decision records |
 | [`CHANGELOG.md`](CHANGELOG.md) | versions |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | setup, style, commit prefixes |
@@ -214,12 +234,12 @@ milliseconds.
 
 ```text
 src/         tokens.rs cursor.rs lexer.rs parser.rs semantic.rs
-             symbols.rs ir.rs encoder.rs codegen.rs emulator.rs app.rs cli.rs main.rs
+             symbols.rs ir.rs encoder.rs codegen.rs emulator.rs
+             runner.rs app.rs cli.rs main.rs
 web/         index.html script.js style.css
 tests/       compiler.rs encoder.rs codegen.rs app.rs cli.rs
-             differential_test.rs support/differential/
+             differential_test.rs support/differential/ fixtures/
 fuzz/        Cargo.toml fuzz_targets/fuzz_compiler.rs corpus/ pyngo.dict
-tools/       pyngo-run/ (Go executor: main.go object.go machine.go)
 docs/        grammar.md errors.md architecture.md limitations.md adr/ demo.gif
 examples/    loop.pyn
 ```

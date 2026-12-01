@@ -13,6 +13,8 @@ ceremony.
 - Tests: `cargo test` (must always pass; smoke tests live in
   `tests/compiler.rs`).
 - CLI: `cargo run -- build examples/loop.pyn`.
+- Object-code executor: `cargo run -- run tests/fixtures/loop.json` (Rust;
+  there is no Go code in the repository).
 - Frontend: vanilla HTML/CSS/JS embedded into the binary with `include_str!`.
   The server listens on `:5000`.
 
@@ -24,9 +26,10 @@ ceremony.
 - `tests/differential_test.rs` compiles 300 seeded random programs, runs the
   bytes in `src/emulator.rs` and compares them with
   `tests/support/differential/reference.rs` (output and final variables).
-  The emulator is a test tool for the emitted subset, not a general one.
+  The emulator only implements the emitted subset, not general x86.
 - `tests/app.rs` pins the HTTP headers, the 64 KB limit and the JSON shapes.
-- `tests/cli.rs` pins the `--json` contract used by `tools/pyngo-run`.
+- `tests/cli.rs` pins the `--json` contract and the `run` command that
+  consumes it (`tests/fixtures/` holds the golden object files).
 
 ## Conventions (do not change without asking)
 

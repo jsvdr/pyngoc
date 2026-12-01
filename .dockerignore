@@ -6,7 +6,6 @@ target/
 plantillas-pyngo/
 tests/
 fuzz/
-tools/
 docs/
 examples/
 *.md

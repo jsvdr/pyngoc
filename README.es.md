@@ -22,6 +22,10 @@ Compilar un archivo desde la terminal:
 ```bash
 cargo run --release -- build examples/loop.pyn
 cargo run --release -- check examples/loop.pyn
+
+# Compilar y ejecutar el código objeto:
+cargo run --release -- build examples/loop.pyn --json > loop.json
+cargo run --release -- run --vars loop.json
 ```
 
 ## Pruebas

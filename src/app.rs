@@ -19,7 +19,9 @@ use crate::tokens::Token;
 // Anything from outside is untrusted: check it with JSON parsing or return 400.
 
 const INDEX: &str = include_str!("../web/index.html");
+const NOT_FOUND: &str = include_str!("../web/404.html");
 const SCRIPT: &str = include_str!("../web/script.js");
+const SECURITY_TXT: &str = include_str!("../web/security.txt");
 const STYLE: &str = include_str!("../web/style.css");
 
 /// Homemade anti-DoS limit: reject giant POST bodies with 413.
@@ -40,12 +42,14 @@ pub fn app() -> Router {
         .route("/index.html", get(index))
         .route("/script.js", get(script))
         .route("/style.css", get(style))
+        .route("/.well-known/security.txt", get(security_txt))
         .route("/healthz", get(healthz))
         .route("/tokens", post(tokens_endpoint))
         .route("/parser", post(parser_endpoint))
         .route("/semantic", post(semantic_endpoint))
         .route("/ir", post(ir_endpoint))
         .route("/object", post(object_endpoint))
+        .fallback(not_found)
         // We enforce 64 KB ourselves so the rejection is JSON, not plain text.
         .layer(DefaultBodyLimit::disable())
         .layer(middleware::from_fn(add_security_headers))
@@ -77,6 +81,10 @@ async fn add_security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static("same-origin"),
     );
     headers.insert(
+        HeaderName::from_static("cross-origin-resource-policy"),
+        HeaderValue::from_static("same-origin"),
+    );
+    headers.insert(
         HeaderName::from_static("permissions-policy"),
         HeaderValue::from_static("camera=(), geolocation=(), microphone=()"),
     );
@@ -95,6 +103,10 @@ async fn add_security_headers(request: Request, next: Next) -> Response {
     headers.insert(
         HeaderName::from_static("x-frame-options"),
         HeaderValue::from_static("DENY"),
+    );
+    headers.insert(
+        HeaderName::from_static("x-permitted-cross-domain-policies"),
+        HeaderValue::from_static("none"),
     );
 
     if path != "/" && !path.ends_with(".css") && !path.ends_with(".js") {
@@ -124,8 +136,22 @@ async fn style() -> Response {
     static_response(STYLE, "text/css; charset=utf-8")
 }
 
+async fn security_txt() -> Response {
+    static_response(SECURITY_TXT, "text/plain; charset=utf-8")
+}
+
 async fn healthz() -> Response {
     Json(json!({"status": "ok"})).into_response()
+}
+
+// A plain 404: noindex, absolute links, and the same headers as the rest.
+async fn not_found() -> Response {
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header("x-robots-tag", "noindex")
+        .body(Body::from(NOT_FOUND))
+        .expect("404 response")
 }
 
 enum SourceRead {

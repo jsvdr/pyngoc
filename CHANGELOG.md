@@ -21,17 +21,28 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Atheris in CI.
 - The parser uses an explicit depth guard (`MAX_DEPTH = 200`) instead of
   relying on Python's recursion limit.
+- The Go executor is now `pyngo run`, backed by the same Rust emulator that
+  the differential tests use. The `tools/` directory and the Go CI job are
+  gone; the golden object files live in `tests/fixtures/`.
 
 ### Added
 
+- `pyngo run [--vars] [--steps N] [--quiet] <file.json>`: executes object
+  code from `build --json` or `POST /object`, from a file or stdin.
 - `pyngo healthcheck`: makes a `GET /healthz` request with the standard
   library, so the container needs no extra package.
 - `fuzz/` with a `cargo-fuzz` target that runs every phase and the emulator.
+- `/.well-known/security.txt` (RFC 9116) and `X-Robots-Tag: noindex` on the
+  new 404 page.
+- `Cross-Origin-Resource-Policy` and `X-Permitted-Cross-Domain-Policies` on
+  every response.
+- `make verify`, `CODEOWNERS`, and GitHub Actions pinned by commit SHA.
 
 ### Removed
 
 - Python packaging and tooling: `pyproject.toml`, `uv.lock`, `.python-version`,
   `pyrightconfig.json`, the `uv`/`ruff`/`pytest` caches and the Atheris setup.
+- The `tools/pyngo-run` Go module, its `go.mod`, tests and CI job.
 
 The language, the messages, the IR, the object code, the HTTP JSON shapes and
 the CLI `--json` contract are unchanged; the existing tests were ported one by

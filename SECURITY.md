@@ -6,8 +6,20 @@ into the web UI.
 
 ## Reporting a vulnerability
 
-Open a private Issue in this repository describing the problem and how to
+Open a private advisory in this repository (the `Contact` in
+[`web/security.txt`](web/security.txt)) describing the problem and how to
 reproduce it. We will respond within 90 days.
+
+`security.txt` follows RFC 9116 and is served at `/.well-known/security.txt`.
+Its `Expires` field must be rotated before it lapses; the date is checked when
+the file is reviewed, and a stale file is a bug.
+
+## Privacy
+
+The page sets no cookies, loads no third party and sends no analytics. The
+only data that leaves the browser is the program text POSTed to the analysis
+endpoints; it is not stored. Render's access logs are outside the app: keep
+their retention bounded if you deploy it.
 
 ## Scope
 
@@ -25,9 +37,9 @@ reproduce it. We will respond within 90 days.
 2. `read_source` accepts only a JSON object with a string `source`; anything
    else is a JSON `400`.
 3. The text goes through lexer → parser → semantic → IR → object code. User
-   programs are **never executed** by the server: the only executor in the
-   repository is the x86-16 emulator (`src/emulator.rs`) used by the tests and
-   the fuzzer.
+   programs are **never executed** by the server. The x86-16 emulator
+   (`src/emulator.rs`) is used by the tests, the fuzzer and the explicit
+   `pyngo run` command; no HTTP handler calls it.
 4. A deeply nested expression is a syntax error
    (`Line X: The program is nested too deeply.`), not a stack overflow: the
    parser has an explicit depth guard (`MAX_DEPTH = 200`).
@@ -72,4 +84,6 @@ cargo fuzz run fuzz_compiler -- -max_total_time=60 -dict=fuzz/pyngo.dict
 ```
 
 The CI workflows are [`.github/workflows/security.yml`](.github/workflows/security.yml)
-and [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml).
+and [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml). The control
+inventory, including what belongs to DNS/AWS/GitHub settings rather than this
+repository, is in [`docs/security.md`](docs/security.md).

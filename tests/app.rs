@@ -37,6 +37,30 @@ async fn send(method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Head
     (status, headers, value)
 }
 
+async fn send_raw(method: &str, uri: &str) -> (StatusCode, HeaderMap, String) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .body(Body::empty())
+        .expect("request");
+
+    let response = app().oneshot(request).await.expect("response");
+    let status = response.status();
+    let headers = response.headers().clone();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+
+    (
+        status,
+        headers,
+        String::from_utf8(bytes.to_vec()).expect("utf-8"),
+    )
+}
+
 #[tokio::test]
 async fn index_is_served_with_a_content_security_policy() {
     let (status, headers, _) = send("GET", "/", None).await;
@@ -75,11 +99,13 @@ async fn static_files_are_allowed_by_the_policy() {
 async fn every_response_carries_the_hardening_headers() {
     for name in [
         "cross-origin-opener-policy",
+        "cross-origin-resource-policy",
         "permissions-policy",
         "referrer-policy",
         "strict-transport-security",
         "x-content-type-options",
         "x-frame-options",
+        "x-permitted-cross-domain-policies",
     ] {
         for path in ["/", "/healthz", "/script.js"] {
             let (_, headers, _) = send("GET", path, None).await;
@@ -134,6 +160,40 @@ async fn deep_nesting_is_a_syntax_error_not_a_crash() {
             .unwrap()
             .ends_with("The program is nested too deeply.")
     );
+}
+
+#[tokio::test]
+async fn security_txt_follows_rfc_9116() {
+    let (status, headers, body) = send_raw("GET", "/.well-known/security.txt").await;
+
+    assert_eq!(status, StatusCode::OK);
+
+    let content_type = headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap();
+    assert!(content_type.starts_with("text/plain"));
+
+    // Contact and Expires are required; Policy is where the details live.
+    assert!(body.contains("Contact: "));
+    assert!(body.contains("Expires: "));
+    assert!(body.contains("Policy: "));
+}
+
+#[tokio::test]
+async fn unknown_paths_are_a_noindex_404_page() {
+    let (status, headers, body) = send_raw("GET", "/does-not-exist").await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let content_type = headers.get(header::CONTENT_TYPE).unwrap().to_str().unwrap();
+    assert!(content_type.starts_with("text/html"));
+
+    assert_eq!(headers.get("x-robots-tag").unwrap(), "noindex");
+    assert!(headers.get("content-security-policy").is_some());
+    assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
+
+    assert!(body.contains("noindex"));
+    // Links are absolute so the page works from any depth.
+    assert!(body.contains("href=\"/\""));
+    assert!(body.contains("href=\"/style.css\""));
 }
 
 #[tokio::test]

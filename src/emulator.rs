@@ -60,9 +60,24 @@ fn register_index(name: &str) -> Option<usize> {
     REG16.iter().position(|candidate| *candidate == name)
 }
 
+// "B8 07 00" and "B80700" mean the same thing: spaces are only for reading.
 fn from_hex(text: &str) -> Result<Vec<u8>, EmulatorError> {
-    text.split_whitespace()
-        .map(|part| {
+    let compact: String = text
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect();
+
+    if compact.len() % 2 != 0 {
+        return Err(EmulatorError(format!(
+            "The object-code string '{text}' has an odd number of hex digits."
+        )));
+    }
+
+    compact
+        .as_bytes()
+        .chunks(2)
+        .map(|pair| {
+            let part = std::str::from_utf8(pair).expect("hex digits are ASCII");
             u8::from_str_radix(part, 16)
                 .map_err(|_| EmulatorError(format!("Cannot decode object-code byte '{part}'.")))
         })
@@ -112,6 +127,16 @@ impl Emulator {
             self.step()?;
         }
         Ok(self.output.clone())
+    }
+
+    /// The `pyngo run` command exposes this flag; tests keep the default.
+    pub fn set_max_steps(&mut self, max_steps: u64) {
+        self.max_steps = max_steps;
+    }
+
+    /// Number of instructions executed, for the golden tests.
+    pub fn steps(&self) -> u64 {
+        self.steps
     }
 
     /// Read a variable from the data segment once the program has halted.
@@ -585,5 +610,138 @@ impl Emulator {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codegen::panel_row;
+
+    fn code_row(bytes: &[u8]) -> PanelRow {
+        panel_row(0, bytes, "")
+    }
+
+    fn machine(bytes: &[u8]) -> Emulator {
+        Emulator::new(&[], &[code_row(bytes)]).expect("emulator")
+    }
+
+    #[test]
+    fn mov_and_add_leave_the_result_in_ax() {
+        let mut emulator = machine(&[
+            0xB8, 0x07, 0x00, // MOV AX, 7
+            0x05, 0x23, 0x00, // ADD AX, 35
+            0xA3, 0x00, 0x00, // MOV [0], AX
+            0xF4, // HLT
+        ]);
+
+        emulator.run().expect("run");
+
+        assert_eq!(emulator.read_variable(0, true), 42);
+        assert_eq!(emulator.steps(), 4);
+    }
+
+    #[test]
+    fn push_and_pop_round_trip() {
+        let mut emulator = machine(&[
+            0xB8, 0x2A, 0x00, // MOV AX, 42
+            0x50, // PUSH AX
+            0x58, // POP AX
+            0xA3, 0x00, 0x00, // MOV [0], AX
+            0xF4, // HLT
+        ]);
+
+        emulator.run().expect("run");
+
+        assert_eq!(emulator.read_variable(0, true), 42);
+    }
+
+    #[test]
+    fn bp_relative_read_uses_the_stack_segment() {
+        let mut emulator = machine(&[
+            0xB8, 0x34, 0x12, // MOV AX, 1234H
+            0x50, // PUSH AX: the argument
+            0xE8, 0x00, 0x00, // CALL +0: pushes the return address
+            0x89, 0xE5, // MOV BP, SP
+            0x8B, 0x46, 0x02, // MOV AX, [BP+2]: the argument
+            0xA3, 0x00, 0x00, // MOV [0], AX
+            0xF4, // HLT
+        ]);
+
+        emulator.run().expect("run");
+
+        assert_eq!(emulator.read_variable(0, true), 0x1234);
+    }
+
+    #[test]
+    fn print_uses_int_21h() {
+        let mut emulator = machine(&[
+            0xB2, b'A', // MOV DL, 'A'
+            0xB4, 0x02, // MOV AH, 02H
+            0xCD, 0x21, // INT 21H
+            0xF4, // HLT
+        ]);
+
+        assert_eq!(emulator.run().expect("run"), "A");
+    }
+
+    #[test]
+    fn the_step_limit_stops_an_endless_program() {
+        let mut emulator = machine(&[0xE9, 0xFD, 0xFF]); // JMP to itself
+        emulator.set_max_steps(10);
+
+        let error = emulator.run().expect_err("step limit");
+
+        assert!(error.0.contains("Step limit"));
+    }
+
+    #[test]
+    fn division_by_zero_is_an_error() {
+        let mut emulator = machine(&[0xF7, 0xF3]); // DIV BX, BX = 0
+
+        let error = emulator.run().expect_err("division by zero");
+
+        assert!(error.0.contains("Division by zero"));
+    }
+
+    #[test]
+    fn an_unsupported_opcode_is_an_error() {
+        let mut emulator = machine(&[0xCC]); // INT3 is not emitted
+
+        let error = emulator.run().expect_err("unsupported opcode");
+
+        assert!(error.0.contains("Unsupported opcode CC"));
+    }
+
+    #[test]
+    fn compact_hex_is_accepted() {
+        let row = PanelRow {
+            address: String::new(),
+            content: String::new(),
+            hex: "B80700F4".to_string(),
+            text: String::new(),
+        };
+
+        let mut emulator = Emulator::new(&[], &[row]).expect("compact hex");
+        emulator.run().expect("run");
+
+        assert_eq!(emulator.steps(), 2);
+    }
+
+    #[test]
+    fn odd_hex_is_rejected() {
+        let row = PanelRow {
+            address: String::new(),
+            content: String::new(),
+            hex: "ABC".to_string(),
+            text: String::new(),
+        };
+
+        let error = match Emulator::new(&[], &[row]) {
+            Ok(_) => panic!("odd hex was accepted"),
+            Err(error) => error,
+        };
+
+        assert!(error.0.contains("odd number"));
     }
 }

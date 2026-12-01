@@ -13,6 +13,7 @@ pub mod encoder;
 pub mod ir;
 pub mod lexer;
 pub mod parser;
+pub mod runner;
 pub mod semantic;
 pub mod symbols;
 pub mod tokens;

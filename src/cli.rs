@@ -82,7 +82,7 @@ fn build(path: &PathBuf, as_json: bool) -> i32 {
     0
 }
 
-// In JSON mode the caller (pyngo-run, a script) reads one object, never prose.
+// In JSON mode the caller (pyngo run, a script) reads one object, never prose.
 fn report_errors(errors: &[String], as_json: bool) -> i32 {
     if as_json {
         let payload = serde_json::json!({
@@ -184,7 +184,7 @@ fn healthcheck(host: &str, port: u16) -> i32 {
 }
 
 fn usage() {
-    eprintln!("usage: pyngo <build|check|serve|healthcheck> [options]");
+    eprintln!("usage: pyngo <build|check|run|serve|healthcheck> [options]");
 }
 
 fn environment_port() -> u16 {
@@ -234,10 +234,11 @@ pub fn run(args: Vec<String>) -> i32 {
                 2
             }
         },
+        "run" => crate::runner::run(rest),
         "serve" => {
             let mut host = environment_host();
             let mut port = environment_port();
-            let mut debug = std::env::var("FLASK_DEBUG").as_deref() == Ok("1");
+            let mut debug = std::env::var("PYNGO_DEBUG").as_deref() == Ok("1");
             let mut index = 0;
 
             while index < rest.len() {

@@ -17,13 +17,12 @@ The project needs Rust 1.85 or newer (edition 2024) and `cargo`.
 ## Before opening a pull request
 
 ```bash
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+make verify
 ```
 
-All three must pass. `pre-commit` runs the same commands for you; CI repeats
-them on stable and on the 1.85 minimum.
+That runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+`cargo test --locked`. All three must pass. `pre-commit` runs the same commands
+for you; CI repeats them on stable and on the 1.85 minimum.
 
 The security jobs are cheap to reproduce:
 
@@ -44,27 +43,19 @@ Every phase must answer with an error, never with a panic. If it crashes, the
 input is written under `fuzz/artifacts/fuzz_compiler/`: fix the bug, then copy
 that file into `fuzz/corpus/fuzz_compiler/` so it is tried again on every run.
 
-## The Go executor
+## Running object code
 
-`tools/pyngo-run` is its own Go module and has no dependencies outside the
-standard library:
-
-```bash
-cd tools/pyngo-run
-gofmt -l .        # must print nothing
-go vet ./...
-go test ./...
-```
-
-Its golden files are real compiler output; regenerate them when the object
-code changes:
+`pyngo run` is the Rust executor (`src/runner.rs` over `src/emulator.rs`). Its
+golden files in `tests/fixtures/` are real compiler output; regenerate them
+when the object code changes:
 
 ```bash
-cargo run -- build examples/loop.pyn --json > tools/pyngo-run/testdata/loop.json
-cargo run -- build tools/pyngo-run/testdata/if.pyn --json > tools/pyngo-run/testdata/if.json
+cargo run -- build examples/loop.pyn --json > tests/fixtures/loop.json
+cargo run -- build tests/fixtures/if.pyn --json > tests/fixtures/if.json
+cargo run -- run --vars tests/fixtures/loop.json
 ```
 
-Then update the expected output and step count in `machine_test.go`.
+Then update the expected output and instruction count in `tests/cli.rs`.
 
 ## Style
 

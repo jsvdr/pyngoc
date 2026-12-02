@@ -146,8 +146,9 @@ The web app has a small attack surface and is treated that way:
   nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
   `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
   `Cross-Origin-Resource-Policy`, `X-Permitted-Cross-Domain-Policies: none`,
-  HSTS and `Cache-Control: no-store` on analysis answers. Every response,
-  including the 404, carries them.
+  HSTS, `Cache-Control: no-cache` for the page and assets (they have no
+  content hash) and `no-store` on analysis answers. Every response, including
+  the 404, carries them.
 - **No indexable junk.** Unknown paths get a small 404 page with
   `<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`.
 - **security.txt.** `/.well-known/security.txt` (RFC 9116) points to the

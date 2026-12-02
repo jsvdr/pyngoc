@@ -123,6 +123,19 @@ async fn analysis_answers_are_not_cached() {
 }
 
 #[tokio::test]
+async fn the_page_and_assets_revalidate() {
+    for path in ["/", "/index.html", "/style.css", "/script.js"] {
+        let (_, headers, _) = send_raw("GET", path).await;
+
+        assert_eq!(
+            headers.get(header::CACHE_CONTROL).unwrap(),
+            "no-cache",
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn missing_source_is_a_json_400() {
     let (status, _, value) = send("POST", "/tokens", Some(json!({"nope": 1}))).await;
 

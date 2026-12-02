@@ -86,15 +86,19 @@ async fn add_security_headers(request: Request, next: Next) -> Response {
     );
     headers.insert(
         HeaderName::from_static("permissions-policy"),
-        HeaderValue::from_static("camera=(), geolocation=(), microphone=()"),
+        HeaderValue::from_static(
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+        ),
     );
     headers.insert(
         HeaderName::from_static("referrer-policy"),
         HeaderValue::from_static("no-referrer"),
     );
+    // Two years is safe here; includeSubDomains and preload are a decision
+    // for the domain owner, not for this app.
     headers.insert(
         HeaderName::from_static("strict-transport-security"),
-        HeaderValue::from_static("max-age=31536000"),
+        HeaderValue::from_static("max-age=63072000"),
     );
     headers.insert(
         HeaderName::from_static("x-content-type-options"),
@@ -109,9 +113,13 @@ async fn add_security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static("none"),
     );
 
-    if path != "/" && !path.ends_with(".css") && !path.ends_with(".js") {
-        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    }
+    // The page and the assets have no content hash, so they revalidate; every
+    // answer that depends on the posted program stays out of the cache.
+    let revalidate =
+        path == "/" || path == "/index.html" || path.ends_with(".css") || path.ends_with(".js");
+    let cache = if revalidate { "no-cache" } else { "no-store" };
+
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
 
     response
 }

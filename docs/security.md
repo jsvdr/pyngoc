@@ -13,7 +13,7 @@ account in this repository.
 | No cookies, no forms, no analytics, no external fonts | `web/` |
 | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` | `src/app.rs` |
 | `Permissions-Policy`, COOP, CORP, `X-Permitted-Cross-Domain-Policies: none` | `src/app.rs` |
-| HSTS and `Cache-Control: no-store` on analysis answers | `src/app.rs` |
+| HSTS (two years), `no-cache` for the page and assets, `no-store` for answers | `src/app.rs` |
 | 404 with `noindex` and absolute links | `web/404.html`, `src/app.rs` |
 | `security.txt` (RFC 9116) with `Contact`, `Expires`, `Policy` | `web/security.txt` |
 | Expiry check that fails 30 days before `Expires` | `.github/workflows/security.yml` |
@@ -33,7 +33,9 @@ account in this repository.
 These are real and recommended, but cannot be created from this codebase:
 
 - **DNS/email**: DNSSEC, CAA, SPF, DKIM, DMARC (`p=reject`), MTA-STS and
-  TLS-RPT for the domain that serves the app.
+  TLS-RPT for the domain that serves the app. `includeSubDomains` and
+  `preload` for HSTS are decided there too: they are hard to undo and must
+  cover every subdomain first.
 - **AWS**: root MFA, no root access keys, CloudTrail with integrity
   validation, GuardDuty, IAM Access Analyzer, AWS Budgets and cost alarms,
   Organizations/SCPs, and a remote Terraform state bucket.

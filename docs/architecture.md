@@ -57,19 +57,18 @@ comparable in the GUI.
 
 ## Web layer
 
-`app.rs` is an `axum` router with one route per phase:
+`app.rs` is an `axum` router with two page routes and one form endpoint:
 
 | Route | Runs |
 |---|---|
-| `POST /tokens` | lexer |
-| `POST /parser` | lexer + parser |
-| `POST /semantic` | lexer + parser + semantic |
-| `POST /ir` | … + IR generator |
-| `POST /object` | … + object code generator |
+| `GET /` | the page, filled with the default program |
+| `POST /` | the page, filled with the phases named by the form |
+| `GET /style.css` | embedded stylesheet |
+| `GET /.well-known/security.txt` | embedded RFC 9116 file |
 | `GET /healthz` | nothing (liveness probe) |
-| `GET /`, `/script.js`, `/style.css` | embedded static files |
 
-Each route re-runs the previous phases from the source, so a broken program
-always stops at the phase that found the problem. The frontend
-(`web/script.js`) only paints strings with `textContent`; user code is never
-executed and never injected as HTML.
+The page is one HTML `<form>`; every button submits the source and the hidden
+fields that remember which panels are already open. The server runs the
+phases and fills the tables, so a broken program stops at the phase that found
+the problem. There is no JavaScript: `page.rs` escapes every value before it
+writes HTML, and user code is never executed.

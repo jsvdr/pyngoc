@@ -12,6 +12,7 @@ pub mod emulator;
 pub mod encoder;
 pub mod ir;
 pub mod lexer;
+pub mod page;
 pub mod parser;
 pub mod runner;
 pub mod semantic;

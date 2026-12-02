@@ -80,9 +80,10 @@ cargo build --release        # target/release/pyngo
 | Intermediate code | `src/ir.rs` | `NAME / OPERATOR / ATTRIBUTE` rows |
 | Object code | `src/codegen.rs` + `src/encoder.rs` | `ADDRESS / CONTENT / HEX` rows |
 
-Each GUI button (`TOKENS`, `Parser`, `Semantic`, `IR`, `OBJECT CODE`) re-runs
-the phases from the source and stops at the first one that fails. Success is
-green, errors are red, and nothing is shared between panels.
+Each GUI button (`TOKENS`, `Parser`, `Semantic`, `IR`, `OBJECT CODE`) submits
+the same form; the server re-runs the phases from the source and stops at the
+first one that fails. Success is green, errors are red, and the hidden fields
+remember which panels were already opened.
 
 The grammar fits on one screen: [`docs/grammar.md`](docs/grammar.md).
 The error strategy is explained in [`docs/errors.md`](docs/errors.md).
@@ -138,7 +139,7 @@ The web app has a small attack surface and is treated that way:
 - **No code execution.** A pasted program is lexed, parsed and compiled; it is
   never executed by the server. The x86 emulator is used by the tests, the
   fuzzer and the explicit `pyngo run` command; the HTTP handlers never call it.
-- **Input limits.** 64 KB per request body, answered with a JSON `413`;
+- **Input limits.** 64 KB per request body, answered with an HTML `413`;
   deeply nested programs answered with a normal syntax error; literals that do
   not fit in 16 bits answered with a `TYPE ERROR`.
 - **Browser hardening.** A strict `Content-Security-Policy`
@@ -153,8 +154,8 @@ The web app has a small attack surface and is treated that way:
   `<meta name="robots" content="noindex">` and `X-Robots-Tag: noindex`.
 - **security.txt.** `/.well-known/security.txt` (RFC 9116) points to the
   private advisory form and to `SECURITY.md`; rotate `Expires` before it
-  lapses. The page sets no cookies, loads no third party, and the UI paints
-  with `textContent`, never `innerHTML`.
+  lapses. The page sets no cookies, loads no third party and contains no
+  JavaScript: every value is HTML-escaped by `src/page.rs`.
 - **Container.** It runs as an unprivileged user and needs no writable path:
 
   ```bash
@@ -180,8 +181,8 @@ cargo run -- run loop.json         # prints 03
 cargo run -- run --vars loop.json  # also prints i = 3, TENS = 0, ONES = 3
 ```
 
-`run` reads the same JSON as `pyngo build --json` and `POST /object` (from a
-file or stdin). It is the same 8086 executor as `src/emulator.rs`, restricted
+`run` reads the same JSON as `pyngo build --json` (from a file or stdin). It
+is the same 8086 executor as `src/emulator.rs`, restricted
 to the instructions the compiler emits: 64 KB data and stack segments,
 `MOV`/`ADD`/`SUB`/`CMP`/`MUL`/`DIV`, `PUSH`/`POP`, jumps, `CALL`/`RET`,
 `INT 21H` with `AH=02H` and `HLT`. The golden tests in `tests/cli.rs` check
@@ -236,8 +237,8 @@ milliseconds.
 ```text
 src/         tokens.rs cursor.rs lexer.rs parser.rs semantic.rs
              symbols.rs ir.rs encoder.rs codegen.rs emulator.rs
-             runner.rs app.rs cli.rs main.rs
-web/         index.html script.js style.css
+             runner.rs app.rs page.rs cli.rs main.rs
+web/         index.html 404.html style.css security.txt
 tests/       compiler.rs encoder.rs codegen.rs app.rs cli.rs
              differential_test.rs support/differential/ fixtures/
 fuzz/        Cargo.toml fuzz_targets/fuzz_compiler.rs corpus/ pyngo.dict

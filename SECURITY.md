@@ -17,14 +17,15 @@ the file is reviewed, and a stale file is a bug.
 ## Privacy
 
 The page sets no cookies, loads no third party and sends no analytics. The
-only data that leaves the browser is the program text POSTed to the analysis
-endpoints; it is not stored. Render's access logs are outside the app: keep
+only data that leaves the browser is the program text posted with the form; it
+is not stored. Render's access logs are outside the app: keep
 their retention bounded if you deploy it.
 
 ## Scope
 
 - `src/app.rs` — the HTTP surface (`127.0.0.1:5000` locally, `0.0.0.0` in
   containers)
+- `src/page.rs` — the HTML renderer; it escapes every value
 - `src/{lexer,parser,semantic,ir,codegen,encoder}.rs` — they receive the
   pasted text indirectly and must not panic on it
 - `web/` — the page that sends the text
@@ -33,9 +34,9 @@ their retention bounded if you deploy it.
 
 ## What the app does with untrusted input
 
-1. The body reader rejects anything over 64 KB with a JSON `413`.
-2. `read_source` accepts only a JSON object with a string `source`; anything
-   else is a JSON `400`.
+1. The body reader rejects anything over 64 KB with an HTML `413`.
+2. `analyze` accepts only an `application/x-www-form-urlencoded` body with a
+   `source` field; anything else is an HTML `400`.
 3. The text goes through lexer → parser → semantic → IR → object code. User
    programs are **never executed** by the server. The x86-16 emulator
    (`src/emulator.rs`) is used by the tests, the fuzzer and the explicit
@@ -50,11 +51,11 @@ their retention bounded if you deploy it.
 
 | Threat | What happens now |
 |---|---|
-| Injected HTML in the page | The UI paints every value with `textContent`. The CSP also forbids inline script: `default-src 'none'; script-src 'self'`. |
+| Injected HTML in the page | The server HTML-escapes every value in `src/page.rs`. There is no JavaScript, and the CSP forbids it: `default-src 'none'; script-src 'none'`. |
 | Clickjacking | `X-Frame-Options: DENY` and `frame-ancestors 'none'`. |
 | MIME sniffing | `X-Content-Type-Options: nosniff`. |
 | Leaking the URL of a pasted program | `Referrer-Policy: no-referrer`; analysis answers use `Cache-Control: no-store`. |
-| Huge request body | 64 KB limit → JSON `413`. |
+| Huge request body | 64 KB limit → HTML `413`. |
 | Deep recursion / stack exhaustion | The parser depth guard returns `Line X: The program is nested too deeply.` |
 | Huge integer literal | Length check before conversion → `TYPE ERROR`, never a panic. |
 | Code execution through a debugger | There is no debugger in the server; `--debug` is accepted for compatibility and does nothing. The app listens on `127.0.0.1` by default. |

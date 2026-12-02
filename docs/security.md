@@ -10,14 +10,14 @@ account in this repository.
 | Control | Where |
 |---|---|
 | Strict CSP, no inline script or style, no third party | `src/app.rs`, `web/` |
-| No cookies, no forms, no analytics, no external fonts | `web/` |
+| No JavaScript, no cookies, no analytics, no external fonts | `web/`, `src/page.rs` |
 | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` | `src/app.rs` |
 | `Permissions-Policy`, COOP, CORP, `X-Permitted-Cross-Domain-Policies: none` | `src/app.rs` |
 | HSTS (two years), `no-cache` for the page and assets, `no-store` for answers | `src/app.rs` |
 | 404 with `noindex` and absolute links | `web/404.html`, `src/app.rs` |
 | `security.txt` (RFC 9116) with `Contact`, `Expires`, `Policy` | `web/security.txt` |
 | Expiry check that fails 30 days before `Expires` | `.github/workflows/security.yml` |
-| 64 KB body limit that answers JSON `413` | `src/app.rs`, `tests/app.rs` |
+| 64 KB body limit that answers an HTML `413` | `src/app.rs`, `tests/app.rs` |
 | Parser depth guard instead of stack overflow | `src/parser.rs` |
 | No user program is executed by the server | `src/app.rs`, `SECURITY.md` |
 | Dependency audit, clippy, Trivy, SBOM | `.github/workflows/{ci,security}.yml` |

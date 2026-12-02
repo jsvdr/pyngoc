@@ -15,8 +15,8 @@ ceremony.
 - CLI: `cargo run -- build examples/loop.pyn`.
 - Object-code executor: `cargo run -- run tests/fixtures/loop.json` (Rust;
   there is no Go code in the repository).
-- Frontend: vanilla HTML/CSS/JS embedded into the binary with `include_str!`.
-  The server listens on `:5000`.
+- Frontend: server-rendered HTML/CSS embedded into the binary with
+  `include_str!`; there is no JavaScript. The server listens on `:5000`.
 
 ## Tests are part of the contract
 
@@ -27,7 +27,7 @@ ceremony.
   bytes in `src/emulator.rs` and compares them with
   `tests/support/differential/reference.rs` (output and final variables).
   The emulator only implements the emitted subset, not general x86.
-- `tests/app.rs` pins the HTTP headers, the 64 KB limit and the JSON shapes.
+- `tests/app.rs` pins the HTTP headers, the 64 KB limit and the HTML page.
 - `tests/cli.rs` pins the `--json` contract and the `run` command that
   consumes it (`tests/fixtures/` holds the golden object files).
 
@@ -53,10 +53,12 @@ ceremony.
   "optimize" this: it avoids cascading errors.
 - The symbol table keeps insertion order (`SymbolTable` wraps a `Vec`), because
   DATA and IR order are observable.
-- GUI: fixed 1920×1080 base scaled with `zoom`; PROGRAMS/TOKENS on top
+- GUI: fixed 1920×1080 base scaled with CSS media queries and `zoom` (there
+  is no JavaScript); PROGRAMS/TOKENS on top
   (528px each) and PARSER/SEMANTIC (784px); below, IR and OBJECT CODE at 50%
   each (928px), with DATA above and CODE below.
-  Each phase clears only its own output (there is no Clear button). Success in
+  Each button reveals its own panel and never clears another (there is no
+  Clear button). Success in
   green `#065F46`, error in red `#991B1B`, projector fonts (text/UI 22px,
   tables 20px).
 

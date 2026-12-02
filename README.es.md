@@ -5,8 +5,9 @@ intermedio → código objeto x86 de 16 bits. El lenguaje tiene `int` y `bool`,
 `if` / `while` / `print` y los operadores `@` (suma), `#` (resta), `&`
 (multiplicación), `|` (división), `==`, `>` y `<`.
 
-Está escrito en Rust con `axum` y `tokio`; el frontend es HTML/CSS/JS sin
-frameworks. El código está escrito para leerse de arriba a abajo, sin AST.
+Está escrito en Rust con `axum` y `tokio`; el frontend es HTML/CSS generado
+por el servidor, sin JavaScript ni frameworks. El código está escrito para
+leerse de arriba a abajo, sin AST.
 
 **La documentación completa está en inglés**, en [`README.md`](README.md).
 Este archivo es solo un resumen para quien llegue desde el español.

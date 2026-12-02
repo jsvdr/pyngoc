@@ -7,160 +7,154 @@
 
   <title>Pyngo - Compiler</title>
 
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 
 <body>
 
-  <main class="app">
+  <main>
 
-    <div class="top-row">
+    <form class="app" method="post" action="/">
 
-      <section class="panel program-panel">
+      <input type="hidden" name="panels" value="{{PANELS}}" />
+      <input type="hidden" name="analysis" value="{{ANALYSIS}}" />
 
-        <div class="panel-header">
+      <div class="top-row">
 
-          <h2>PROGRAM:</h2>
+        <section class="panel program-panel">
 
-          <label for="fileInput" class="file-button">
-            Load File
-          </label>
+          <div class="panel-header">
 
-          <input type="file" id="fileInput" accept=".txt,.pyn" hidden />
+            <h2>PROGRAM:</h2>
 
-        </div>
+          </div>
 
-        <textarea id="source" spellcheck="false">{
-    int a = 1;
-    int b = 2;
-    int c = a @ b;
-    print ( c );
-}</textarea>
+          <textarea id="source" name="source" spellcheck="false">{{SOURCE}}</textarea>
 
-      </section>
+        </section>
 
 
-      <section class="panel tokens-panel">
+        <section class="panel tokens-panel">
 
-        <button type="button" id="btnTokens" class="main-button">
-          TOKENS
-        </button>
-
-        <textarea id="tokens" readonly spellcheck="false" placeholder="Tokens will appear here..."></textarea>
-
-      </section>
-
-
-      <section class="panel errors-panel">
-
-        <div class="analysis-buttons">
-
-          <button type="button" id="btnParser" class="analysis-button">
-            Parser
+          <button type="submit" name="action" value="tokens" id="btnTokens" class="main-button">
+            TOKENS
           </button>
 
-          <button type="button" id="btnSemantic" class="analysis-button">
-            Semantic
+          <textarea id="tokens" readonly spellcheck="false" placeholder="Tokens will appear here...">{{TOKENS}}</textarea>
+
+        </section>
+
+
+        <section class="panel errors-panel">
+
+          <div class="analysis-buttons">
+
+            <button type="submit" name="action" value="parser" id="btnParser" class="analysis-button">
+              Parser
+            </button>
+
+            <button type="submit" name="action" value="semantic" id="btnSemantic" class="analysis-button">
+              Semantic
+            </button>
+
+          </div>
+
+          <textarea id="errors" class="{{ANALYSIS_CLASS}}" readonly spellcheck="false" placeholder="Analysis result...">{{ANALYSIS_TEXT}}</textarea>
+
+        </section>
+
+      </div>
+
+
+      <div class="bottom-row">
+
+        <section class="panel ir-panel">
+
+          <button type="submit" name="action" value="ir" id="btnIR" class="main-button">
+            IR
           </button>
 
-        </div>
+          <div class="ir-table-container">
 
-        <textarea id="errors" readonly spellcheck="false" placeholder="Analysis result..."></textarea>
-
-      </section>
-
-    </div>
-
-
-    <div class="bottom-row">
-
-      <section class="panel ir-panel">
-
-        <button type="button" id="btnIR" class="main-button">
-          IR
-        </button>
-
-        <div class="ir-table-container">
-
-          <table class="ir-table">
-
-            <thead>
-              <tr>
-                <th>NAME</th>
-                <th>OPERATOR</th>
-                <th>ATTRIBUTE</th>
-              </tr>
-            </thead>
-
-            <tbody id="irBody"></tbody>
-
-          </table>
-
-        </div>
-
-      </section>
-
-
-      <section class="panel object-panel">
-
-        <button type="button" id="btnObject" class="main-button">
-          OBJECT CODE
-        </button>
-
-        <div id="objectError" class="object-error"></div>
-
-        <div class="object-table-container">
-
-          <section class="object-group">
-
-            <h3>DATA</h3>
-
-            <table class="object-table">
+            <table class="ir-table">
 
               <thead>
                 <tr>
-                  <th>ADDRESS</th>
-                  <th>CONTENT</th>
-                  <th>HEX</th>
+                  <th>NAME</th>
+                  <th>OPERATOR</th>
+                  <th>ATTRIBUTE</th>
                 </tr>
               </thead>
 
-              <tbody id="dataBody"></tbody>
+              <tbody id="irBody">{{IR_ROWS}}</tbody>
 
             </table>
 
-          </section>
+          </div>
+
+        </section>
 
 
-          <section class="object-group">
+        <section class="panel object-panel">
 
-            <h3>CODE</h3>
+          <button type="submit" name="action" value="object" id="btnObject" class="main-button">
+            OBJECT CODE
+          </button>
 
-            <table class="object-table">
+          <div id="objectError" class="object-error">{{OBJECT_ERROR}}</div>
 
-              <thead>
-                <tr>
-                  <th>ADDRESS</th>
-                  <th>CONTENT</th>
-                  <th>HEX</th>
-                </tr>
-              </thead>
+          <div class="object-table-container">
 
-              <tbody id="codeBody"></tbody>
+            <section class="object-group">
 
-            </table>
+              <h3>DATA</h3>
 
-          </section>
+              <table class="object-table">
 
-        </div>
+                <thead>
+                  <tr>
+                    <th>ADDRESS</th>
+                    <th>CONTENT</th>
+                    <th>HEX</th>
+                  </tr>
+                </thead>
 
-      </section>
+                <tbody id="dataBody">{{DATA_ROWS}}</tbody>
 
-    </div>
+              </table>
+
+            </section>
+
+
+            <section class="object-group">
+
+              <h3>CODE</h3>
+
+              <table class="object-table">
+
+                <thead>
+                  <tr>
+                    <th>ADDRESS</th>
+                    <th>CONTENT</th>
+                    <th>HEX</th>
+                  </tr>
+                </thead>
+
+                <tbody id="codeBody">{{CODE_ROWS}}</tbody>
+
+              </table>
+
+            </section>
+
+          </div>
+
+        </section>
+
+      </div>
+
+    </form>
 
   </main>
-
-  <script src="script.js"></script>
 
 </body>
 

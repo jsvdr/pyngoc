@@ -1,5 +1,5 @@
 /* Pyngo - projector stylesheet.
-   Base 1920x1080 (script.js scales it to other screens with zoom). */
+   Base 1920x1080. Media queries scale it with zoom on smaller screens. */
 
 :root {
   --background: #F3F4F6;
@@ -14,6 +14,7 @@
   --zebra: #EEF2F7;
   --line: #94A3B8;
   --focus: #F59E0B;
+  --ok-text: #065F46;
   --error-background: #FEE2E2;
   --error-text: #991B1B;
   --error-border: #DC2626;
@@ -45,6 +46,39 @@ body {
   display: grid;
   grid-template-rows: 320px 696px;
   gap: 16px;
+}
+
+/* Each step is the largest zoom whose 1920px stage still fits. */
+@media (max-width: 1919px) {
+  .app { zoom: 0.8333; }
+}
+
+@media (max-width: 1599px) {
+  .app { zoom: 0.75; }
+}
+
+@media (max-width: 1439px) {
+  .app { zoom: 0.6667; }
+}
+
+@media (max-width: 1279px) {
+  .app { zoom: 0.5333; }
+}
+
+@media (max-width: 1023px) {
+  .app { zoom: 0.4167; }
+}
+
+@media (max-width: 799px) {
+  .app { zoom: 0.3333; }
+}
+
+@media (max-width: 639px) {
+  .app { zoom: 0.25; }
+}
+
+@media (max-width: 479px) {
+  .app { zoom: 0.2; }
 }
 
 .top-row {
@@ -90,7 +124,6 @@ body {
 }
 
 /* ---------- Buttons: 44px high, 22px ---------- */
-.file-button,
 .main-button,
 .analysis-button {
   display: flex;
@@ -103,11 +136,6 @@ body {
   color: #FFFFFF;
   font: 700 22px Arial, sans-serif;
   cursor: pointer;
-}
-
-.file-button {
-  flex: 1;
-  margin: 0;
 }
 
 .main-button {
@@ -127,7 +155,6 @@ body {
   flex: 1;
 }
 
-.file-button:hover,
 .main-button:hover,
 .analysis-button:hover {
   background: var(--blue-hover);
@@ -173,6 +200,10 @@ textarea::placeholder {
 
 #errors {
   color: var(--error-text);
+}
+
+#errors.ok {
+  color: var(--ok-text);
 }
 
 /* ---------- Table containers (IR and object code) ---------- */

@@ -1,57 +1,55 @@
-use axum::body::{Body, to_bytes};
-use axum::extract::{DefaultBodyLimit, Request};
-use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use axum::body::Body;
+use axum::extract::rejection::FormRejection;
+use axum::extract::{DefaultBodyLimit, Form, Request};
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::get;
 use axum::{Json, Router};
-use serde_json::{Value, json};
+use serde::Deserialize;
+use serde_json::json;
 
-use crate::codegen::generate_object_code;
+use crate::codegen::{ObjectCode, generate_object_code};
 use crate::ir::{IRError, generate_ir};
 use crate::lexer::tokenize;
+use crate::page::{self, Analysis, Ir, Phase, Report, Shown};
 use crate::parser::Parser;
 use crate::semantic::SemanticAnalyzer;
 use crate::symbols::SymbolTable;
 use crate::tokens::Token;
 
 // App: wires lexer -> parser -> semantic -> IR and serves the GUI.
-// Anything from outside is untrusted: check it with JSON parsing or return 400.
+// Anything from outside is untrusted: it is parsed as a form or rejected.
+// The page is plain HTML filled by the server; there is no JavaScript.
 
-const INDEX: &str = include_str!("../web/index.html");
 const NOT_FOUND: &str = include_str!("../web/404.html");
-const SCRIPT: &str = include_str!("../web/script.js");
 const SECURITY_TXT: &str = include_str!("../web/security.txt");
 const STYLE: &str = include_str!("../web/style.css");
 
-/// Homemade anti-DoS limit: reject giant POST bodies with 413.
+/// Request body limit: a bigger form is answered with our 413 page.
 const MAX_BODY: usize = 64 * 1024;
 
 pub const MISSING_CODE: &str = "No code was provided for analysis.";
 pub const TOO_DEEP: &str = "The program is nested too deeply to analyze.";
 pub const TOO_LARGE: &str = "The request body is larger than 64 KB.";
+pub const CANNOT_OBJECT: &str = "Cannot generate object code.";
 
-// The page loads one script and one stylesheet from this origin and talks to
-// itself with fetch(): nothing else has to be allowed. 'none' by default means
-// an injected <script>, <iframe> or remote image simply does not run.
-const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// The page loads one stylesheet from this origin and posts a form back to it.
+// 'none' by default means an injected <script>, <iframe> or remote image does
+// not load; script-src 'none' is stated too, so a mistake elsewhere still
+// cannot turn JavaScript back on.
+const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 pub fn app() -> Router {
     Router::new()
-        .route("/", get(index))
+        .route("/", get(index).post(analyze))
         .route("/index.html", get(index))
-        .route("/script.js", get(script))
         .route("/style.css", get(style))
         .route("/.well-known/security.txt", get(security_txt))
         .route("/healthz", get(healthz))
-        .route("/tokens", post(tokens_endpoint))
-        .route("/parser", post(parser_endpoint))
-        .route("/semantic", post(semantic_endpoint))
-        .route("/ir", post(ir_endpoint))
-        .route("/object", post(object_endpoint))
         .fallback(not_found)
-        // We enforce 64 KB ourselves so the rejection is JSON, not plain text.
-        .layer(DefaultBodyLimit::disable())
+        // The form reader enforces this limit; a bigger body becomes our 413.
+        .layer(DefaultBodyLimit::max(MAX_BODY))
         .layer(middleware::from_fn(add_security_headers))
 }
 
@@ -65,10 +63,11 @@ pub async fn serve(host: &str, port: u16) -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
-// A request path that is not the page or a static asset is an analysis answer:
-// do not keep it in a cache.
+// A GET of the page or an asset may be revalidated by the browser. Anything
+// that depends on a posted program (and the 404) stays out of the cache.
 async fn add_security_headers(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
+    let is_read = *request.method() == Method::GET || *request.method() == Method::HEAD;
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
 
@@ -113,10 +112,9 @@ async fn add_security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static("none"),
     );
 
-    // The page and the assets have no content hash, so they revalidate; every
-    // answer that depends on the posted program stays out of the cache.
-    let revalidate =
-        path == "/" || path == "/index.html" || path.ends_with(".css") || path.ends_with(".js");
+    // The page and the stylesheet have no content hash, so they revalidate;
+    // every answer that depends on the posted program stays out of the cache.
+    let revalidate = is_read && (path == "/" || path == "/index.html" || path.ends_with(".css"));
     let cache = if revalidate { "no-cache" } else { "no-store" };
 
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
@@ -132,12 +130,16 @@ fn static_response(body: &'static str, content_type: &'static str) -> Response {
         .expect("static response")
 }
 
-async fn index() -> Response {
-    static_response(INDEX, "text/html; charset=utf-8")
+fn page_response(status: StatusCode, report: Report) -> Response {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .body(Body::from(page::render(&report)))
+        .expect("page response")
 }
 
-async fn script() -> Response {
-    static_response(SCRIPT, "text/javascript; charset=utf-8")
+async fn index() -> Response {
+    page_response(StatusCode::OK, Report::new(page::DEFAULT_SOURCE))
 }
 
 async fn style() -> Response {
@@ -162,31 +164,51 @@ async fn not_found() -> Response {
         .expect("404 response")
 }
 
-enum SourceRead {
-    Missing,
-    TooLarge,
-    Source(String),
+// The fields the page posts. `panels` and `analysis` are hidden inputs that
+// remember which phases the user already asked for.
+#[derive(Deserialize)]
+struct PageForm {
+    source: Option<String>,
+    #[serde(default)]
+    panels: String,
+    #[serde(default)]
+    analysis: String,
+    #[serde(default)]
+    action: String,
 }
 
-// It comes from the browser and may be broken: Missing if there is no source text.
-async fn read_source(body: Body) -> SourceRead {
-    let bytes = match to_bytes(body, MAX_BODY).await {
-        Ok(bytes) => bytes,
-        Err(_) => return SourceRead::TooLarge,
+// One endpoint for every button: the form says which phase to add.
+async fn analyze(form: Result<Form<PageForm>, FormRejection>) -> Response {
+    let form = match form {
+        Ok(Form(form)) => form,
+        Err(rejection) => {
+            let too_large = rejection.status() == StatusCode::PAYLOAD_TOO_LARGE;
+            let (status, message) = if too_large {
+                (StatusCode::PAYLOAD_TOO_LARGE, TOO_LARGE)
+            } else {
+                (StatusCode::BAD_REQUEST, MISSING_CODE)
+            };
+
+            return page_response(status, Report::error("", message));
+        }
     };
 
-    let data: Value = match serde_json::from_slice(&bytes) {
-        Ok(data) => data,
-        Err(_) => return SourceRead::Missing,
+    let Some(source) = form.source else {
+        return page_response(StatusCode::BAD_REQUEST, Report::error("", MISSING_CODE));
     };
 
-    match data.get("source").and_then(Value::as_str) {
-        Some(source) => SourceRead::Source(source.to_string()),
-        None => SourceRead::Missing,
-    }
+    let mut shown = Shown::from_fields(&form.panels, &form.analysis);
+    shown.apply(&form.action);
+
+    let report = match guarded(|| build_report(&source, shown)) {
+        Ok(report) => report,
+        Err(()) => Report::error(&source, TOO_DEEP),
+    };
+
+    page_response(StatusCode::OK, report)
 }
 
-// A panic in a phase is a bug, but the browser still gets JSON instead of a
+// A panic in a phase is a bug, but the browser still gets a page instead of a
 // dropped connection. The parser has a depth guard; this is the last resort.
 fn guarded<T>(operation: impl FnOnce() -> T) -> Result<T, ()> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(operation)).map_err(|_| ())
@@ -219,199 +241,139 @@ pub fn check_semantic(source: &str) -> (bool, Vec<String>, Vec<Token>, SymbolTab
     (is_valid, errors, tokens, type_checker.symbol_table)
 }
 
-// LEXER
-async fn tokens_endpoint(body: Body) -> Response {
-    match read_source(body).await {
-        SourceRead::TooLarge => (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            Json(json!({"ok": false, "errors": [TOO_LARGE]})),
-        )
-            .into_response(),
-        SourceRead::Missing => (
-            StatusCode::BAD_REQUEST,
-            Json(json!({"tokens": [], "errors": [MISSING_CODE]})),
-        )
-            .into_response(),
-        SourceRead::Source(source) => match guarded(|| tokenize(&source)) {
-            Ok((token_list, error_list)) => {
-                let tokens: Vec<String> = token_list.iter().map(ToString::to_string).collect();
+// Fill the panels the user asked for. Each one runs the same functions as the
+// CLI, so the GUI and `pyngo build` can never disagree.
+fn build_report(source: &str, shown: Shown) -> Report {
+    let mut report = Report::new(source);
+    report.shown = shown;
 
-                Json(json!({"tokens": tokens, "errors": error_list})).into_response()
+    let mut lexer_errors = Vec::new();
+
+    if shown.tokens {
+        match guarded(|| tokenize(source)) {
+            Ok((tokens, errors)) => {
+                report.tokens = tokens.iter().map(ToString::to_string).collect();
+                lexer_errors = errors;
             }
-            Err(()) => too_deep_response(),
-        },
-    }
-}
-
-// PARSER
-async fn parser_endpoint(body: Body) -> Response {
-    match read_source(body).await {
-        SourceRead::TooLarge => too_large_response(),
-        SourceRead::Missing => missing_response(),
-        SourceRead::Source(source) => match guarded(|| check_syntax(&source)) {
-            Ok((is_valid, errors, _)) => {
-                Json(json!({"ok": is_valid, "errors": errors})).into_response()
-            }
-            Err(()) => too_deep_response(),
-        },
-    }
-}
-
-// SEMANTIC
-async fn semantic_endpoint(body: Body) -> Response {
-    match read_source(body).await {
-        SourceRead::TooLarge => too_large_response(),
-        SourceRead::Missing => missing_response(),
-        SourceRead::Source(source) => match guarded(|| check_semantic(&source)) {
-            Ok((is_valid, errors, _, _)) => {
-                Json(json!({"ok": is_valid, "errors": errors})).into_response()
-            }
-            Err(()) => too_deep_response(),
-        },
-    }
-}
-
-// INTERMEDIATE CODE
-async fn ir_endpoint(body: Body) -> Response {
-    match read_source(body).await {
-        SourceRead::TooLarge => too_large_response(),
-        SourceRead::Missing => {
-            no_ir_response(vec![MISSING_CODE.to_string()], StatusCode::BAD_REQUEST)
+            Err(()) => lexer_errors = vec![TOO_DEEP.to_string()],
         }
-        SourceRead::Source(source) => {
-            let (is_valid, errors, token_list, symbol_table) =
-                match guarded(|| check_semantic(&source)) {
-                    Ok(checked) => checked,
-                    Err(()) => return too_deep_response(),
-                };
+    }
 
-            if !is_valid {
-                return no_ir_response(errors, StatusCode::OK);
+    if let Some(phase) = shown.analysis {
+        let checked = match phase {
+            Phase::Parser => guarded(|| check_syntax(source)).map(|(ok, errors, _)| (ok, errors)),
+            Phase::Semantic => {
+                guarded(|| check_semantic(source)).map(|(ok, errors, _, _)| (ok, errors))
             }
+        };
 
-            let generated = match guarded(|| generate_ir(&symbol_table, &token_list)) {
-                Ok(generated) => generated,
-                Err(()) => return too_deep_response(),
+        report.analysis = Some(match checked {
+            Ok((ok, lines)) => Analysis { ok, lines },
+            Err(()) => Analysis {
+                ok: false,
+                lines: vec![TOO_DEEP.to_string()],
+            },
+        });
+    } else if shown.tokens && !lexer_errors.is_empty() {
+        // Clicking TOKENS on a broken program still explains the lexer error.
+        report.analysis = Some(Analysis {
+            ok: false,
+            lines: lexer_errors,
+        });
+    }
+
+    if shown.ir {
+        report.ir = Some(build_ir(source));
+    }
+
+    if shown.object {
+        report.object = Some(build_object(source));
+    }
+
+    report
+}
+
+fn build_ir(source: &str) -> Ir {
+    let checked = match guarded(|| check_semantic(source)) {
+        Ok(checked) => checked,
+        Err(()) => return failed_ir(TOO_DEEP),
+    };
+
+    let (is_valid, errors, tokens, symbol_table) = checked;
+
+    if !is_valid {
+        return Ir {
+            rows: Vec::new(),
+            message: String::new(),
+            errors,
+        };
+    }
+
+    match guarded(|| generate_ir(&symbol_table, &tokens)) {
+        Ok(Ok(rows)) => {
+            let message = if rows.is_empty() {
+                "No variables to generate.".to_string()
+            } else {
+                String::new()
             };
 
-            match generated {
-                Ok(rows) => {
-                    let message = if rows.is_empty() {
-                        "No variables to generate."
-                    } else {
-                        ""
-                    };
-
-                    Json(json!({
-                        "ok": true,
-                        "rows": rows,
-                        "message": message,
-                        "errors": [],
-                    }))
-                    .into_response()
-                }
-                Err(IRError(error)) => no_ir_response(vec![error], StatusCode::OK),
+            Ir {
+                rows,
+                message,
+                errors: Vec::new(),
             }
         }
+        Ok(Err(IRError(error))) => failed_ir(&error),
+        Err(()) => failed_ir(TOO_DEEP),
     }
 }
 
-// OBJECT CODE
-async fn object_endpoint(body: Body) -> Response {
-    match read_source(body).await {
-        SourceRead::TooLarge => too_large_response(),
-        SourceRead::Missing => {
-            no_object_response(vec![MISSING_CODE.to_string()], StatusCode::BAD_REQUEST)
-        }
-        SourceRead::Source(source) => {
-            let (is_valid, errors, token_list, symbol_table) =
-                match guarded(|| check_semantic(&source)) {
-                    Ok(checked) => checked,
-                    Err(()) => return too_deep_response(),
-                };
-
-            if !is_valid {
-                return no_object_response(errors, StatusCode::OK);
-            }
-
-            let generated = match guarded(|| generate_object_code(&token_list, &symbol_table)) {
-                Ok(generated) => generated,
-                Err(()) => return too_deep_response(),
-            };
-
-            if !generated.ok {
-                return no_object_response(generated.errors, StatusCode::OK);
-            }
-
-            Json(json!({
-                "ok": true,
-                "data": generated.data,
-                "code": generated.code,
-                "errors": [],
-            }))
-            .into_response()
-        }
+fn failed_ir(error: &str) -> Ir {
+    Ir {
+        rows: Vec::new(),
+        message: String::new(),
+        errors: vec![error.to_string()],
     }
 }
 
-fn too_deep_response() -> Response {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(json!({"ok": false, "errors": [TOO_DEEP]})),
-    )
-        .into_response()
-}
+fn build_object(source: &str) -> ObjectCode {
+    let checked = match guarded(|| check_semantic(source)) {
+        Ok(checked) => checked,
+        Err(()) => return failed_object(TOO_DEEP),
+    };
 
-fn missing_response() -> Response {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(json!({"ok": false, "errors": [MISSING_CODE]})),
-    )
-        .into_response()
-}
+    let (is_valid, errors, tokens, symbol_table) = checked;
 
-fn too_large_response() -> Response {
-    (
-        StatusCode::PAYLOAD_TOO_LARGE,
-        Json(json!({"ok": false, "errors": [TOO_LARGE]})),
-    )
-        .into_response()
-}
+    if !is_valid {
+        return no_object(errors);
+    }
 
-fn no_ir_response(error_list: Vec<String>, status: StatusCode) -> Response {
-    (
-        status,
-        Json(json!({
-            "ok": false,
-            "rows": [],
-            "message": "",
-            "errors": error_list,
-        })),
-    )
-        .into_response()
+    match guarded(|| generate_object_code(&tokens, &symbol_table)) {
+        Ok(generated) if generated.ok => generated,
+        Ok(generated) => no_object(generated.errors),
+        Err(()) => failed_object(TOO_DEEP),
+    }
 }
 
 // The panel must say that generation is impossible and show why.
 // Concrete errors come first so they are read first; the notice goes last.
-fn no_object_response(mut error_list: Vec<String>, status: StatusCode) -> Response {
-    error_list.push("Cannot generate object code.".to_string());
+fn no_object(mut errors: Vec<String>) -> ObjectCode {
+    errors.push(CANNOT_OBJECT.to_string());
 
-    (
-        status,
-        Json(json!({
-            "ok": false,
-            "data": [],
-            "code": [],
-            "errors": error_list,
-        })),
-    )
-        .into_response()
+    ObjectCode {
+        ok: false,
+        data: Vec::new(),
+        code: Vec::new(),
+        errors,
+    }
+}
+
+fn failed_object(error: &str) -> ObjectCode {
+    no_object(vec![error.to_string()])
 }
 
 #[cfg(test)]
 mod tests {
-    use axum::body::to_bytes;
-
     use super::*;
 
     #[test]
@@ -419,16 +381,23 @@ mod tests {
         assert!(guarded(|| panic!("synthetic phase panic")).is_err());
     }
 
-    #[tokio::test]
-    async fn a_panicking_phase_is_a_json_400() {
-        let response = too_deep_response();
+    #[test]
+    fn panels_are_read_from_the_hidden_fields() {
+        let shown = Shown::from_fields("tokens,ir,unknown", "semantic");
 
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert!(shown.tokens);
+        assert!(shown.ir);
+        assert!(!shown.object);
+        assert_eq!(shown.analysis, Some(Phase::Semantic));
+    }
 
-        let body = to_bytes(response.into_body(), 1024).await.expect("body");
-        let value: Value = serde_json::from_slice(&body).expect("JSON");
+    #[test]
+    fn an_unknown_action_changes_nothing() {
+        let mut shown = Shown::from_fields("tokens", "");
 
-        assert_eq!(value["ok"], false);
-        assert_eq!(value["errors"], json!([TOO_DEEP]));
+        shown.apply("nope");
+
+        assert_eq!(shown.panels_field(), "tokens");
+        assert_eq!(shown.analysis_field(), "");
     }
 }

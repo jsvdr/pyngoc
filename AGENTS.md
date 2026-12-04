@@ -8,13 +8,13 @@ ceremony.
 
 - Backend: Rust 1.85 (edition 2024) + `axum` + `tokio`.
 - Server: `cargo run -- serve` → `http://127.0.0.1:5000`.
+- Type check: `cargo check --all-targets`.
 - Lint/format: `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings`.
 - Tests: `cargo test` (must always pass; smoke tests live in
   `tests/compiler.rs`).
 - CLI: `cargo run -- build examples/loop.pyn`.
-- Object-code executor: `cargo run -- run tests/fixtures/loop.json` (Rust;
-  there is no Go code in the repository).
+- Object-code executor: `cargo run -- run tests/fixtures/loop.json`.
 - Frontend: server-rendered HTML/CSS embedded into the binary with
   `include_str!`; there is no JavaScript. The server listens on `:5000`.
 
@@ -34,8 +34,10 @@ ceremony.
 ## Conventions (do not change without asking)
 
 - Everything in the repository is in English: identifiers, comments, error
-  messages, UI, docs and commits. The language keywords are already English
-  (`if`, `while`, `print`, `int`, `bool`, `true`, `false`).
+  messages, UI, docs and commits. The only exception is `README.es.md`, a
+  short Spanish summary that points to the English documentation. The
+  language keywords are already English (`if`, `while`, `print`, `int`,
+  `bool`, `true`, `false`).
 - No AST: the parser only recognizes (no node types, no `tree.rs`). The
   semantic analyzer copies the parser's shape and returns types
   (`Option<&str>`: `Some("int")`/`Some("bool")`, `None` = unknown because of
@@ -66,8 +68,8 @@ ceremony.
 
 - `.github/workflows/` can be pushed: the token has `workflow` scope. If that
   ever fails, make that change through the GitHub web UI + `git pull`.
-- Do not add dependencies, frameworks, global type hints, mandatory
-  docstrings or a `src/` layout change without asking first.
+- Do not add dependencies, frameworks or a `src/` layout change without
+  asking first.
 - Commits in English, `feat:`/`fix:`/`ci:`/`docs:`/`refactor:`/`build:` style.
 
 ## Verification and delivery
@@ -86,6 +88,5 @@ ceremony.
 
 ## Local material (not versioned)
 
-If `plantillas-pyngo/` exists, it is local working material. It is ignored
-through `.git/info/exclude`: never add it to git, never upload it and never
-quote its contents in the repository.
+Local course material is ignored through `.git/info/exclude`: never add it to
+git, never upload it and never quote its contents in the repository.

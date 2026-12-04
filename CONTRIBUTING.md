@@ -9,7 +9,6 @@ that the code must be explainable out loud, line by line.
 git clone https://github.com/jsvdr/pyngoc.git
 cd pyngoc
 cargo test
-pre-commit install
 ```
 
 The project needs Rust 1.85 or newer (edition 2024) and `cargo`.
@@ -20,9 +19,9 @@ The project needs Rust 1.85 or newer (edition 2024) and `cargo`.
 make verify
 ```
 
-That runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
-`cargo test --locked`. All three must pass. `pre-commit` runs the same commands
-for you; CI repeats them on stable and on the 1.85 minimum.
+That runs `cargo check --locked --all-targets`, `cargo fmt --check`,
+`cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`.
+All of them must pass. CI repeats them on stable and on the 1.85 minimum.
 
 The security jobs are cheap to reproduce:
 
@@ -60,7 +59,8 @@ Then update the expected output and instruction count in `tests/cli.rs`.
 ## Style
 
 - Everything in the repository is in English: identifiers, comments, error
-  messages, UI text, documentation and commit messages.
+  messages, UI text, documentation and commit messages. The only exception is
+  [`README.es.md`](README.es.md), a short Spanish summary.
 - Comments explain *why*, in one line, next to the line they describe.
 - No new dependency without a reason: the only runtime ones are `axum`,
   `tokio`, `serde` and `serde_json`.
@@ -90,7 +90,7 @@ build: pin Rust 1.85
 3. Update `src/ir.rs` and `src/codegen.rs`.
 4. Add a unit test in `tests/` and, if the feature changes the semantics, a
    program shape in `tests/support/differential/generator.rs`.
-5. Run the three commands above.
+5. Run `make verify`.
 
 ## Reporting bugs
 

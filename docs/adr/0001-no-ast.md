@@ -7,8 +7,8 @@
 
 The compiler is teaching material: each phase must be readable and
 explainable in an exam. The usual design is `source → AST → walks`, but an
-AST adds a file of node classes, a visitor (or a chain of `isinstance`
-checks), and a second representation of the same grammar.
+AST adds a file of node classes, a visitor (or a chain of `match` arms), and
+a second representation of the same grammar.
 
 ## Decision
 

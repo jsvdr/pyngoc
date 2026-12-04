@@ -11,6 +11,3 @@ Thumbs.db
 
 # Environment (never commit keys)
 .env
-
-# Local material (not part of the repository)
-plantillas-pyngo/

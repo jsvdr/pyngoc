@@ -92,5 +92,5 @@ cargo fuzz run fuzz_compiler -- -max_total_time=60 -dict=fuzz/pyngo.dict
 
 The CI workflows are [`.github/workflows/security.yml`](.github/workflows/security.yml)
 and [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml). The control
-inventory, including what belongs to DNS/AWS/GitHub settings rather than this
+inventory, including what belongs to the deployment account rather than this
 repository, is in [`docs/security.md`](docs/security.md).

@@ -130,7 +130,6 @@ cargo test
 ```bash
 cargo check --all-targets  # fast type check, the first step in CI
 make verify                # check + fmt + clippy + test, the same as CI
-pre-commit run --all-files
 cargo audit                # needs cargo install cargo-audit --locked
 ```
 
@@ -208,7 +207,7 @@ limit), `2` usage or invalid input.
 | [`docs/errors.md`](docs/errors.md) | how each error is detected, as pseudocode |
 | [`docs/architecture.md`](docs/architecture.md) | modules, data crossing each boundary, Mermaid diagram |
 | [`docs/limitations.md`](docs/limitations.md) | everything the compiler does not do |
-| [`docs/security.md`](docs/security.md) | what is enforced here and what belongs to DNS/AWS/GitHub settings |
+| [`docs/security.md`](docs/security.md) | what is enforced here and what belongs to the deployment account |
 | [`docs/adr/`](docs/adr) | architecture decision records |
 | [`CHANGELOG.md`](CHANGELOG.md) | versions |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | setup, style, commit prefixes |
@@ -244,7 +243,7 @@ web/         index.html 404.html style.css security.txt
 tests/       compiler.rs encoder.rs codegen.rs app.rs cli.rs
              differential_test.rs support/differential/ fixtures/
 fuzz/        Cargo.toml fuzz_targets/fuzz_compiler.rs corpus/ pyngo.dict
-docs/        grammar.md errors.md architecture.md limitations.md adr/ demo.gif
+docs/        grammar.md errors.md architecture.md limitations.md security.md adr/
 examples/    loop.pyn
 ```
 
@@ -259,8 +258,8 @@ model produced it:
 - the object code is checked by a differential test that runs 300 seeded
   random programs in an emulator and compares the result with an independent
   reference interpreter (`tests/differential_test.rs`);
-- `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
-  run in CI on stable and on the 1.85 minimum.
+- `cargo check`, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and
+  `cargo test` run in CI on stable and on the 1.85 minimum.
 
 Suggestions that did not survive those checks were discarded; the commit
 history keeps the fixes.

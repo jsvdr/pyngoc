@@ -28,8 +28,8 @@ fn rows(value: &Value, panel: &str) -> Vec<PanelRow> {
 
 #[test]
 fn golden_programs_keep_their_output_and_instruction_count() {
-    // The counts come from the Python emulator that the differential test
-    // used before the rewrite: a different decoding fails here first.
+    // The counts were pinned before the Rust rewrite: a different decoding
+    // fails here first.
     for (name, expected_output, expected_steps) in [("loop.json", "03", 59), ("if.json", "42", 31)]
     {
         let document = fixture(name);

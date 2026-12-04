@@ -3,7 +3,6 @@ target/
 .github/
 .vscode/
 .idea/
-plantillas-pyngo/
 tests/
 fuzz/
 docs/

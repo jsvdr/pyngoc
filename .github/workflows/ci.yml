@@ -29,7 +29,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Check
-        run: cargo check --all-targets
+        run: cargo check --locked --all-targets
 
       - name: Format
         if: matrix.rust == 'stable'
@@ -37,14 +37,14 @@ jobs:
 
       - name: Clippy
         if: matrix.rust == 'stable'
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Tests
-        run: cargo test
+        run: cargo test --locked
 
       - name: Build, run and execute the golden example
         run: |
-          cargo build --quiet
+          cargo build --locked --quiet
           ./target/debug/pyngo build tests/fixtures/if.pyn --json > /tmp/if.json
           test "$(./target/debug/pyngo run /tmp/if.json)" = "42"
           test "$(./target/debug/pyngo run tests/fixtures/loop.json)" = "03"

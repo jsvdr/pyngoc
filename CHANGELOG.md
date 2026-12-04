@@ -17,6 +17,18 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Both Docker base images are pinned by digest.
 - `SECURITY.md` links directly to the private advisory form and states the
   acknowledgement and disclosure windows.
+- CI and `make verify` run `cargo check --all-targets` before the slower
+  format, clippy and test steps.
+- `Cargo.toml` declares the repository URL and keeps five keywords, the
+  crates.io limit.
+
+### Removed
+
+- The `Procfile`: Render deploys the Docker image described by `render.yaml`.
+- The Python-based `pre-commit` runner and its Dependabot ecosystem; the
+  Cargo checks live in `make verify` and CI.
+- The Python-era tags `v1.1` and `v1.2.0` and the stale `v1.2.0` release;
+  `v1.4.0` is the only tag.
 
 ## [1.4.0] — 2026-12-03
 
@@ -157,6 +169,3 @@ exactly the same behavior.
 
 Earlier work (lexer, parser, semantic analyzer, intermediate code and the
 Flask GUI) was developed before the first tag, so it has no entry here.
-
-[1.2.0]: https://github.com/jsvdr/pyngoc/compare/v1.1...v1.2.0
-[1.1]: https://github.com/jsvdr/pyngoc/releases/tag/v1.1

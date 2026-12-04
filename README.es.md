@@ -32,6 +32,7 @@ cargo run --release -- run --vars loop.json
 ## Pruebas
 
 ```bash
+cargo check --all-targets
 cargo test
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings

@@ -4,13 +4,13 @@
 verify: check fmt clippy test
 
 check:
-	cargo check --all-targets
+	cargo check --locked --all-targets
 
 fmt:
 	cargo fmt --check
 
 clippy:
-	cargo clippy --all-targets -- -D warnings
+	cargo clippy --locked --all-targets -- -D warnings
 
 test:
 	cargo test --locked

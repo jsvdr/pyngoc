@@ -4,10 +4,11 @@ version = "1.4.0"
 edition = "2024"
 rust-version = "1.85"
 description = "A small multi-phase compiler for a typed teaching language"
+repository = "https://github.com/jsvdr/pyngoc"
 readme = "README.md"
 license = "MIT"
 authors = ["jsvdr"]
-keywords = ["compiler", "lexer", "parser", "code-generation", "x86", "education"]
+keywords = ["compiler", "lexer", "parser", "code-generation", "x86"]
 categories = ["compilers", "education"]
 
 [dependencies]

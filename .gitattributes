@@ -1,2 +1,7 @@
 # Normalize line endings between Windows and Linux (WSL2).
 * text=auto
+
+# GitHub Linguist: the implementation is Rust. Pyngo programs are data, not
+# Python, so keep them out of the language statistics.
+*.rs linguist-language=Rust
+*.pyn linguist-language=Text

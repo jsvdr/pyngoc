@@ -17,8 +17,8 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Both Docker base images are pinned by digest.
 - `SECURITY.md` links directly to the private advisory form and states the
   acknowledgement and disclosure windows.
-- CI and `make verify` run `cargo check --all-targets` before the slower
-  format, clippy and test steps.
+- CI and `make verify` run `cargo check --locked --all-targets` before the
+  slower format, clippy and test steps.
 - `Cargo.toml` declares the repository URL and keeps five keywords, the
   crates.io limit.
 

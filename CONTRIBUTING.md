@@ -21,7 +21,8 @@ make verify
 
 That runs `cargo check --locked --all-targets`, `cargo fmt --check`,
 `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`.
-All of them must pass. CI repeats them on stable and on the 1.85 minimum.
+All of them must pass. CI runs the tests on stable and on the 1.85 minimum,
+and format and clippy on stable.
 
 The security jobs are cheap to reproduce:
 

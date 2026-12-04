@@ -3,6 +3,9 @@
 //! The pipeline is lexer -> parser -> semantic analyzer -> IR / object code.
 //! There is no AST: every phase walks the token list again, which keeps each
 //! module readable on its own.
+//!
+//! Each phase is a public module so the tests and the fuzzer can drive the
+//! compiler without going through the HTTP layer.
 
 pub mod app;
 pub mod cli;

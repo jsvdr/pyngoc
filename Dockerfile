@@ -18,8 +18,12 @@ ENV HOST=0.0.0.0 \
 
 WORKDIR /app
 
-# A fixed unprivileged user: the process never needs to write anything.
-RUN groupadd --system --gid 10001 pyngo \
+# Upgrade base OS packages so fixed HIGH/CRITICAL CVEs are patched, then
+# create a fixed unprivileged user: the process never needs to write anything.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 pyngo \
     && useradd --system --uid 10001 --gid pyngo --create-home pyngo
 
 COPY --from=builder --chown=pyngo:pyngo /app/target/release/pyngo /app/pyngo

@@ -12,13 +12,5 @@ Thumbs.db
 # Environment (never commit keys)
 .env
 
-# Local notes (not part of the repository)
-KISS-sugerencias.md
-ENTENDER-CI-CO.md
-backend.txt
-backend-modificaciones.txt
-commits-v1.1.sh
-frontend.txt
-verificacion-v1.2.txt
-verificacion-v1.3.txt
+# Local material (not part of the repository)
 plantillas-pyngo/

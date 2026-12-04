@@ -8,6 +8,7 @@ that shows every phase next to the next one. Written in Rust with `axum` and
 [![CI](https://github.com/jsvdr/pyngoc/actions/workflows/ci.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/ci.yml)
 [![Security](https://github.com/jsvdr/pyngoc/actions/workflows/security.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/security.yml)
 [![Fuzz](https://github.com/jsvdr/pyngoc/actions/workflows/fuzz.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/fuzz.yml)
+[![CodeQL](https://github.com/jsvdr/pyngoc/actions/workflows/codeql.yml/badge.svg)](https://github.com/jsvdr/pyngoc/actions/workflows/codeql.yml)
 [![Rust](https://img.shields.io/badge/rust-1.85%2B-orange)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -127,7 +128,8 @@ cargo test
 - `tests/cli.rs` — the `--json` form and the `run` command that consumes it.
 
 ```bash
-make verify                # fmt + clippy + test, the same as CI
+cargo check --all-targets  # fast type check, the first step in CI
+make verify                # check + fmt + clippy + test, the same as CI
 pre-commit run --all-files
 cargo audit                # needs cargo install cargo-audit --locked
 ```

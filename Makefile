@@ -1,7 +1,10 @@
-.PHONY: verify fmt clippy test audit build run serve
+.PHONY: verify check fmt clippy test audit build run serve
 
 # One command for local and CI: what must pass before a commit.
-verify: fmt clippy test
+verify: check fmt clippy test
+
+check:
+	cargo check --all-targets
 
 fmt:
 	cargo fmt --check

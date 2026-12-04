@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format loosely
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- CodeQL analysis for Rust (`.github/workflows/codeql.yml`).
+- ClusterFuzzLite build integration for the existing `cargo-fuzz` target
+  (`.clusterfuzzlite/`).
+
+### Changed
+
+- Both Docker base images are pinned by digest.
+- `SECURITY.md` links directly to the private advisory form and states the
+  acknowledgement and disclosure windows.
+
 ## [1.4.0] — 2026-12-03
 
 ### Changed

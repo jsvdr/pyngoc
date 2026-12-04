@@ -6,9 +6,15 @@ into the web UI.
 
 ## Reporting a vulnerability
 
-Open a private advisory in this repository (the `Contact` in
-[`web/security.txt`](web/security.txt)) describing the problem and how to
-reproduce it. We will respond within 90 days.
+Open a private advisory at
+<https://github.com/jsvdr/pyngoc/security/advisories/new> describing the
+problem and how to reproduce it. The same contact is published in
+[`web/security.txt`](web/security.txt) and in this repository's security
+policy at <https://github.com/jsvdr/pyngoc/security/policy>.
+
+We will acknowledge a report within 7 days. If the report is confirmed, we
+will prepare a fix and publish a coordinated disclosure within 90 days,
+crediting the reporter unless they ask to remain anonymous.
 
 `security.txt` follows RFC 9116 and is served at `/.well-known/security.txt`.
 Its `Expires` field must be rotated before it lapses; the date is checked when

@@ -21,7 +21,8 @@ account in this repository.
 | Parser depth guard instead of stack overflow | `src/parser.rs` |
 | No user program is executed by the server | `src/app.rs`, `SECURITY.md` |
 | Dependency audit, clippy, Trivy, SBOM | `.github/workflows/{ci,security}.yml` |
-| Fuzzing every phase and the emulator | `.github/workflows/fuzz.yml`, `fuzz/` |
+| CodeQL static analysis | `.github/workflows/codeql.yml` |
+| Fuzzing every phase and the emulator | `.github/workflows/fuzz.yml`, `fuzz/`, `.clusterfuzzlite/` |
 | Actions pinned by commit SHA and minimal `permissions` | `.github/workflows/` |
 | Dependabot for Cargo, fuzz, Actions and pre-commit | `.github/dependabot.yml` |
 | `CODEOWNERS` and `make verify` | `.github/CODEOWNERS`, `Makefile` |

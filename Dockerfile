@@ -1,5 +1,6 @@
 # Two stages: one compiles the static binary, the other only runs it.
-FROM rust:1.85-bookworm AS builder
+# Both base images are pinned by digest so the build does not silently move.
+FROM rust:1.85-bookworm@sha256:e51d0265072d2d9d5d320f6a44dde6b9ef13653b035098febd68cce8fa7c0bc4 AS builder
 
 WORKDIR /app
 
@@ -11,7 +12,7 @@ COPY web/ web/
 RUN cargo build --release --locked
 
 # ---- runtime ----
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 ENV HOST=0.0.0.0 \
     PORT=5000

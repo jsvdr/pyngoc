@@ -321,12 +321,13 @@ impl<'a> Interpreter<'a> {
     pub fn run(&mut self) -> Result<ReferenceResult, ReferenceError> {
         self.block(&self.program.statements)?;
 
+        let mut output = String::new();
+        for value in &self.printed {
+            output.push_str(&format!("{value:02}"));
+        }
+
         Ok(ReferenceResult {
-            output: self
-                .printed
-                .iter()
-                .map(|value| format!("{value:02}"))
-                .collect(),
+            output,
             printed: self.printed.clone(),
             variables: self.variables.clone(),
         })

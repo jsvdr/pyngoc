@@ -3,6 +3,7 @@
 //! There is no JavaScript. Every panel is filled here, and every piece of
 //! user text goes through `escape` before it reaches the document.
 
+use crate::VERSION;
 use crate::codegen::{ObjectCode, PanelRow};
 use crate::ir::IrRow;
 
@@ -15,6 +16,46 @@ pub const DEFAULT_SOURCE: &str = "{
     int c = a @ b;
     print ( c );
 }";
+
+/// A ready-to-load program offered by the links in the header.
+pub struct Example {
+    pub slug: &'static str,
+    pub title: &'static str,
+    pub source: &'static str,
+}
+
+/// The examples are real files, so `pyngo build examples/loop.pyn` and the
+/// button that loads it can never disagree.
+pub const EXAMPLES: &[Example] = &[
+    Example {
+        slug: "default",
+        title: "default",
+        source: DEFAULT_SOURCE,
+    },
+    Example {
+        slug: "loop",
+        title: "while loop",
+        source: include_str!("../examples/loop.pyn"),
+    },
+    Example {
+        slug: "if",
+        title: "if",
+        source: include_str!("../examples/if.pyn"),
+    },
+    Example {
+        slug: "type-error",
+        title: "type error",
+        source: include_str!("../examples/type-error.pyn"),
+    },
+];
+
+/// Look up an example by the `?example=` slug used in the header links.
+pub fn example(slug: &str) -> Option<&'static str> {
+    EXAMPLES
+        .iter()
+        .find(|example| example.slug == slug)
+        .map(|example| example.source)
+}
 
 /// Which phases the user has asked to see. It travels in two hidden fields,
 /// so the server can rebuild the same page without keeping any state.
@@ -64,6 +105,13 @@ impl Shown {
             "semantic" => self.analysis = Some(Phase::Semantic),
             "ir" => self.ir = true,
             "object" => self.object = true,
+            // Run all: every panel opens and the deepest analysis wins.
+            "all" => {
+                self.tokens = true;
+                self.ir = true;
+                self.object = true;
+                self.analysis = Some(Phase::Semantic);
+            }
             _ => {}
         }
     }
@@ -139,12 +187,15 @@ impl Report {
 pub fn render(report: &Report) -> String {
     let tokens = report.tokens.join("\n");
 
-    let (analysis_class, analysis_text) = match &report.analysis {
+    let (analysis_class, analysis_text, badge_class, badge_text) = match &report.analysis {
+        Some(analysis) if analysis.ok => ("ok", analysis.lines.join("\n"), "badge badge-ok", "OK"),
         Some(analysis) => (
-            if analysis.ok { "ok" } else { "error" },
+            "error",
             analysis.lines.join("\n"),
+            "badge badge-error",
+            "ERROR",
         ),
-        None => ("", String::new()),
+        None => ("", String::new(), "badge badge-idle", "NOT RUN"),
     };
 
     let object = report.object.as_ref();
@@ -153,14 +204,74 @@ pub fn render(report: &Report) -> String {
         _ => String::new(),
     };
 
+    let tokens_meta = if report.shown.tokens {
+        count(report.tokens.len(), "token")
+    } else {
+        "not run".to_string()
+    };
+
+    let ir_hint = if report.shown.ir {
+        ""
+    } else {
+        "Press IR to build the intermediate representation."
+    };
+
+    let object_hint = if report.shown.object {
+        ""
+    } else {
+        "Press OBJECT CODE to see the DATA and CODE bytes."
+    };
+
     let values = [
+        ("VERSION", escape(VERSION)),
+        ("EXAMPLES", example_links()),
         ("PANELS", escape(&report.shown.panels_field())),
         ("ANALYSIS", escape(report.shown.analysis_field())),
         ("SOURCE", escape(&report.source)),
+        ("SOURCE_STATS", escape(&source_stats(&report.source))),
         ("TOKENS", escape(&tokens)),
+        ("TOKENS_META", escape(&tokens_meta)),
+        (
+            "TOKENS_BUTTON_CLASS",
+            button_class(report.shown.tokens).to_string(),
+        ),
+        (
+            "TOKENS_BUTTON_PRESSED",
+            pressed(report.shown.tokens).to_string(),
+        ),
+        (
+            "PARSER_BUTTON_CLASS",
+            analysis_button_class(report.shown.analysis == Some(Phase::Parser)).to_string(),
+        ),
+        (
+            "PARSER_BUTTON_PRESSED",
+            pressed(report.shown.analysis == Some(Phase::Parser)).to_string(),
+        ),
+        (
+            "SEMANTIC_BUTTON_CLASS",
+            analysis_button_class(report.shown.analysis == Some(Phase::Semantic)).to_string(),
+        ),
+        (
+            "SEMANTIC_BUTTON_PRESSED",
+            pressed(report.shown.analysis == Some(Phase::Semantic)).to_string(),
+        ),
         ("ANALYSIS_CLASS", analysis_class.to_string()),
         ("ANALYSIS_TEXT", escape(&analysis_text)),
+        ("ANALYSIS_BADGE_CLASS", badge_class.to_string()),
+        ("ANALYSIS_BADGE", badge_text.to_string()),
+        ("IR_BUTTON_CLASS", button_class(report.shown.ir).to_string()),
+        ("IR_BUTTON_PRESSED", pressed(report.shown.ir).to_string()),
+        ("IR_HINT", ir_hint.to_string()),
         ("IR_ROWS", ir_rows(report.ir.as_ref())),
+        (
+            "OBJECT_BUTTON_CLASS",
+            button_class(report.shown.object).to_string(),
+        ),
+        (
+            "OBJECT_BUTTON_PRESSED",
+            pressed(report.shown.object).to_string(),
+        ),
+        ("OBJECT_HINT", object_hint.to_string()),
         ("OBJECT_ERROR", escape(&object_error)),
         (
             "DATA_ROWS",
@@ -173,6 +284,60 @@ pub fn render(report: &Report) -> String {
     ];
 
     fill(TEMPLATE, &values)
+}
+
+fn button_class(shown: bool) -> &'static str {
+    if shown {
+        "main-button is-active"
+    } else {
+        "main-button"
+    }
+}
+
+fn analysis_button_class(shown: bool) -> &'static str {
+    if shown {
+        "analysis-button is-active"
+    } else {
+        "analysis-button"
+    }
+}
+
+fn pressed(shown: bool) -> &'static str {
+    if shown { "true" } else { "false" }
+}
+
+/// The header links are built from the same list the server uses to load the
+/// program, so a new example only has to be added in one place.
+fn example_links() -> String {
+    let mut links = String::new();
+
+    for example in EXAMPLES {
+        links.push_str(&format!(
+            "<a class=\"example\" href=\"/?example={}\">{}</a>",
+            escape(example.slug),
+            escape(example.title)
+        ));
+    }
+
+    links
+}
+
+fn source_stats(source: &str) -> String {
+    let lines = if source.is_empty() {
+        0
+    } else {
+        source.lines().count()
+    };
+
+    format!("{} · {}", count(lines, "line"), count(source.len(), "byte"))
+}
+
+fn count(number: usize, noun: &str) -> String {
+    if number == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{number} {noun}s")
+    }
 }
 
 /// HTML-escape text that came from the user or from the compiler.
@@ -315,5 +480,50 @@ mod tests {
         assert!(!page.contains("{{"));
         assert!(page.contains("int a = 1;"));
         assert!(!page.contains("<script"));
+    }
+
+    #[test]
+    fn examples_are_loaded_by_slug() {
+        assert_eq!(example("default"), Some(DEFAULT_SOURCE));
+        assert!(example("loop").expect("loop").contains("while"));
+        assert!(
+            example("type-error")
+                .expect("type error")
+                .contains("int a = true;")
+        );
+        assert_eq!(example("missing"), None);
+    }
+
+    #[test]
+    fn the_stats_say_line_or_lines() {
+        assert_eq!(source_stats(""), "0 lines · 0 bytes");
+        assert_eq!(source_stats("a"), "1 line · 1 byte");
+        assert_eq!(source_stats("a\nb"), "2 lines · 3 bytes");
+    }
+
+    #[test]
+    fn run_all_opens_every_panel() {
+        let mut shown = Shown::default();
+
+        shown.apply("all");
+
+        assert!(shown.tokens);
+        assert!(shown.ir);
+        assert!(shown.object);
+        assert_eq!(shown.analysis, Some(Phase::Semantic));
+        assert_eq!(shown.panels_field(), "tokens,ir,object");
+        assert_eq!(shown.analysis_field(), "semantic");
+    }
+
+    #[test]
+    fn the_open_panel_is_marked_in_the_page() {
+        let mut report = Report::new("int a = 1;");
+        report.shown.tokens = true;
+
+        let page = render(&report);
+
+        assert!(page.contains("main-button is-active"));
+        assert!(page.contains("aria-pressed=\"true\""));
+        assert!(page.contains("badge badge-idle"));
     }
 }

@@ -141,6 +141,7 @@ async fn every_response_carries_the_hardening_headers() {
             "/",
             "/healthz",
             "/style.css",
+            "/favicon.svg",
             "/.well-known/security.txt",
             "/does-not-exist",
         ] {
@@ -156,6 +157,9 @@ async fn get_revalidates_and_post_does_not() {
     assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-cache");
 
     let (_, headers, _) = send("GET", "/style.css", None, "").await;
+    assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-cache");
+
+    let (_, headers, _) = send("GET", "/favicon.svg", None, "").await;
     assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-cache");
 
     let (_, headers, _) = post(&[("source", "{ int a = 1; }"), ("action", "tokens")]).await;
@@ -313,6 +317,94 @@ async fn unknown_paths_are_a_noindex_404_page() {
     // Links are absolute so the page works from any depth.
     assert!(body.contains("href=\"/\""));
     assert!(body.contains("href=\"/style.css\""));
+    assert!(body.contains("class=\"brand-mark not-found-mark\""));
+    assert!(body.contains("href=\"/?example=loop\""));
+}
+
+#[tokio::test]
+async fn an_example_link_loads_its_program() {
+    let (status, _, body) = send("GET", "/?example=loop", None, "").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("while (i &lt; 3)"));
+    assert!(body.contains("class=\"example\" href=\"/?example=loop\""));
+}
+
+#[tokio::test]
+async fn an_unknown_example_falls_back_to_the_default_program() {
+    let (status, _, body) = send("GET", "/?example=missing", None, "").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("int c = a @ b;"));
+}
+
+#[tokio::test]
+async fn the_page_marks_the_open_panel_and_its_status() {
+    let (status, _, body) = post(&[("source", "{ int a = 1; }"), ("action", "parser")]).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("analysis-button is-active"));
+    assert!(body.contains("aria-pressed=\"true\""));
+    assert!(body.contains("badge badge-ok"));
+    assert!(body.contains("Press IR to build the intermediate representation."));
+}
+
+#[tokio::test]
+async fn run_all_opens_every_panel() {
+    let (status, _, body) =
+        post(&[("source", "{ int a = 1; print ( a ); }"), ("action", "all")]).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("&lt;TKN INT int&gt;"));
+    assert!(body.contains("Semantic OK"));
+    assert!(body.contains("<td>a</td>"));
+    assert!(body.contains("B8 01 00"));
+    assert!(body.contains("name=\"panels\" value=\"tokens,ir,object\""));
+    assert!(body.contains("name=\"analysis\" value=\"semantic\""));
+}
+
+#[tokio::test]
+async fn the_syntax_cheatsheet_and_run_all_are_in_the_page() {
+    let (_, _, body) = send("GET", "/", None, "").await;
+
+    assert!(body.contains("name=\"action\" value=\"all\""));
+    assert!(body.contains("<details class=\"cheatsheet\">"));
+    assert!(body.contains("Language cheat sheet"));
+    assert!(body.contains("<code>@</code> add"));
+    assert!(body.contains("scope=\"col\""));
+    assert!(body.contains("Scroll sideways to see the HEX bytes."));
+}
+
+#[tokio::test]
+async fn the_page_has_labels_captions_and_a_skip_link() {
+    let (_, _, body) = send("GET", "/", None, "").await;
+
+    assert!(body.contains("class=\"skip-link\" href=\"#source\""));
+    assert!(body.contains("for=\"source\""));
+    assert!(body.contains("for=\"tokens\""));
+    assert!(body.contains("for=\"errors\""));
+    assert!(body.contains("aria-live=\"polite\""));
+    assert!(body.contains("aria-controls=\"tokens\""));
+    assert!(body.contains("aria-controls=\"errors\""));
+    assert!(body.contains("<caption class=\"sr-only\">"));
+}
+
+#[tokio::test]
+async fn the_favicon_is_served_as_svg() {
+    let (status, headers, body) = send("GET", "/favicon.svg", None, "").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(content_type(&headers).starts_with("image/svg+xml"));
+    assert!(body.contains("<svg"));
+}
+
+#[tokio::test]
+async fn the_stylesheet_stacks_the_panels_on_narrow_screens() {
+    let (status, _, body) = send("GET", "/style.css", None, "").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("@media (max-width: 1279px)"));
+    assert!(body.contains("flex-direction: column"));
 }
 
 #[tokio::test]

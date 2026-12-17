@@ -55,14 +55,15 @@ ceremony.
   "optimize" this: it avoids cascading errors.
 - The symbol table keeps insertion order (`SymbolTable` wraps a `Vec`), because
   DATA and IR order are observable.
-- GUI: fixed 1920×1080 base scaled with CSS media queries and `zoom` (there
-  is no JavaScript); PROGRAMS/TOKENS on top
-  (528px each) and PARSER/SEMANTIC (784px); below, IR and OBJECT CODE at 50%
-  each (928px), with DATA above and CODE below.
-  Each button reveals its own panel and never clears another (there is no
-  Clear button). Success in
-  green `#065F46`, error in red `#991B1B`, projector fonts (text/UI 22px,
-  tables 20px).
+- GUI: fixed 1920×1080 base with a 64px header, scaled with CSS media queries
+  and `zoom` down to 1280px and stacked at 100% below that (there is no
+  JavaScript); PROGRAM/TOKEN STREAM/ANALYSIS on top (528px each) and
+  IR/OBJECT CODE below at 50% each (928px), with DATA above and CODE below.
+  Each button reveals its own panel (the header's `Run all` reveals all of
+  them) and never clears another (there is no Clear button); the active
+  button carries `is-active` and `aria-pressed`.
+  Success in green `#065F46`, error in red `#991B1B`, projector fonts
+  (text/UI 22px, tables 20px).
 
 ## Guardrails
 

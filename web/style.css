@@ -1,5 +1,5 @@
 /* Pyngo - projector stylesheet.
-   Base 1920x1080. Media queries scale it with zoom on smaller screens. */
+   Base 1920x1080. Media queries zoom it down to 1280px, then stack it. */
 
 :root {
   --background: #F3F4F6;
@@ -18,6 +18,11 @@
   --error-background: #FEE2E2;
   --error-text: #991B1B;
   --error-border: #DC2626;
+  --dark: #0F172A;
+  --dark-soft: #1E293B;
+  --dark-line: #334155;
+  --dark-muted: #94A3B8;
+  --shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
   --mono: Consolas, "Cascadia Mono", "Courier New", monospace;
 }
 
@@ -37,15 +42,141 @@ body {
 
 /* ---------- Screen: 24px margin, 16px between boxes ----------
    Top row: 528 | 528 | 784.  Bottom row: 50% | 50%.
-   Rows: 320px and 696px. */
+   Rows: 64px header, 300px and 636px. */
 .app {
   width: 1920px;
   height: 1080px;
   margin: 0 auto;
   padding: 24px;
   display: grid;
-  grid-template-rows: 320px 696px;
+  grid-template-rows: 64px 300px 636px;
   gap: 16px;
+}
+
+/* ---------- Header ---------- */
+.app-header {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--dark);
+  color: #FFFFFF;
+  box-shadow: var(--shadow);
+}
+
+.brand {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-mark {
+  flex: 0 0 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #FFFFFF;
+  font: 700 18px Arial, sans-serif;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+
+.brand p {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: #CBD5E1;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.examples {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.examples-label {
+  color: var(--dark-muted);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.example {
+  padding: 6px 12px;
+  border: 1px solid var(--dark-line);
+  border-radius: 999px;
+  background: var(--dark-soft);
+  color: #E2E8F0;
+  font-size: 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.example:hover {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #FFFFFF;
+}
+
+.app-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.app-meta a {
+  color: #BFDBFE;
+}
+
+.run-all {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--blue);
+  color: #FFFFFF;
+  font: 700 16px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.run-all:hover {
+  background: var(--blue-hover);
+}
+
+.run-all:active {
+  background: var(--blue-active);
+}
+
+.run-all:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.version {
+  color: var(--dark-muted);
+  font: 16px var(--mono);
 }
 
 /* Each step is the largest zoom whose 1920px stage still fits. */
@@ -59,26 +190,6 @@ body {
 
 @media (max-width: 1439px) {
   .app { zoom: 0.6667; }
-}
-
-@media (max-width: 1279px) {
-  .app { zoom: 0.5333; }
-}
-
-@media (max-width: 1023px) {
-  .app { zoom: 0.4167; }
-}
-
-@media (max-width: 799px) {
-  .app { zoom: 0.3333; }
-}
-
-@media (max-width: 639px) {
-  .app { zoom: 0.25; }
-}
-
-@media (max-width: 479px) {
-  .app { zoom: 0.2; }
 }
 
 .top-row {
@@ -107,12 +218,14 @@ body {
   background: var(--panel);
   border: 2px solid var(--border);
   border-radius: 12px;
+  box-shadow: var(--shadow);
 }
 
 .panel-header {
   flex: 0 0 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
   margin-bottom: 10px;
 }
@@ -121,6 +234,167 @@ body {
   margin: 0;
   font-size: 24px;
   font-weight: 700;
+}
+
+.panel-meta {
+  overflow: hidden;
+  color: var(--ink-muted);
+  font: 16px/1.2 var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panel-hint {
+  flex: 0 0 auto;
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font-size: 16px;
+}
+
+.panel-hint:empty {
+  display: none;
+}
+
+.scroll-hint {
+  display: none;
+}
+
+.program-panel {
+  position: relative;
+}
+
+/* ---------- Syntax cheat sheet (native <details>, no JavaScript) ---------- */
+.cheatsheet {
+  flex: 0 0 auto;
+}
+
+.cheatsheet summary {
+  list-style: none;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: var(--blue);
+  font: 700 14px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.cheatsheet summary::-webkit-details-marker {
+  display: none;
+}
+
+.cheatsheet summary::after {
+  content: " +";
+}
+
+.cheatsheet[open] summary::after {
+  content: " −";
+}
+
+.cheatsheet summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cheatsheet-body {
+  position: absolute;
+  top: 58px;
+  left: 16px;
+  z-index: 5;
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  padding: 10px 14px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: #FFFFFF;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+
+.cheatsheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.cheatsheet-table th {
+  width: 96px;
+  padding: 3px 8px 3px 0;
+  color: var(--ink-muted);
+  font-weight: 700;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cheatsheet-table td {
+  padding: 3px 0;
+  vertical-align: top;
+}
+
+.cheatsheet-table code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--header);
+  font: 14px var(--mono);
+  white-space: nowrap;
+}
+
+/* ---------- Status badges ---------- */
+.badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: 700 14px/1.2 Arial, sans-serif;
+  letter-spacing: 0.06em;
+}
+
+.badge-idle {
+  background: #E2E8F0;
+  color: var(--ink-muted);
+}
+
+.badge-ok {
+  background: #D1FAE5;
+  color: var(--ok-text);
+}
+
+.badge-error {
+  background: var(--error-background);
+  color: var(--error-text);
+}
+
+/* ---------- Screen-reader-only text and skip link ---------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: -80px;
+  left: 16px;
+  z-index: 10;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: var(--blue);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 12px;
 }
 
 /* ---------- Buttons: 44px high, 22px ---------- */
@@ -166,9 +440,23 @@ body {
 }
 
 .main-button:focus-visible,
-.analysis-button:focus-visible {
+.analysis-button:focus-visible,
+.example:focus-visible,
+.app-meta a:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* The check mark and `aria-pressed` say that this panel is already open. */
+.main-button.is-active,
+.analysis-button.is-active {
+  background: var(--blue-active);
+  box-shadow: inset 0 0 0 3px #93C5FD;
+}
+
+.main-button.is-active::after,
+.analysis-button.is-active::after {
+  content: " ✓";
 }
 
 /* ---------- Text boxes: 22px, 1.5 line height ---------- */
@@ -188,6 +476,11 @@ textarea {
 
 textarea:focus {
   border-color: var(--blue);
+}
+
+textarea:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 textarea::placeholder {
@@ -269,9 +562,15 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 
-.ir-table tr.separator td {
+.ir-table tbody tr:nth-child(even) {
+  background: var(--zebra);
+}
+
+.ir-table tr.separator td,
+.ir-table tbody tr.separator:nth-child(even) {
   height: 12px;
   padding: 0;
+  background: transparent;
 }
 
 /* ---------- Object code: DATA above and CODE below, separated by 4px ----------
@@ -377,6 +676,21 @@ textarea::placeholder {
   text-align: center;
 }
 
+.not-found .not-found-mark {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  font-size: 22px;
+}
+
+.not-found-kicker {
+  margin: 0 0 8px;
+  color: var(--ink-muted);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .not-found h1 {
   margin: 0 0 12px;
   font-size: 72px;
@@ -391,6 +705,39 @@ textarea::placeholder {
   color: var(--blue);
 }
 
+.not-found .not-found-links {
+  margin-top: 24px;
+}
+
+.not-found .button-link {
+  display: inline-block;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: #FFFFFF;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.not-found .button-link:hover {
+  background: var(--blue-hover);
+}
+
+.not-found .button-link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.not-found .not-found-examples {
+  margin-top: 22px;
+  color: var(--ink-muted);
+  font-size: 18px;
+}
+
+.not-found .not-found-examples a {
+  font-weight: 700;
+}
+
 /* ---------- Scrollbars visible on a projector ---------- */
 *::-webkit-scrollbar {
   width: 14px;
@@ -400,4 +747,153 @@ textarea::placeholder {
 *::-webkit-scrollbar-thumb {
   background: var(--line);
   border-radius: 7px;
+}
+
+/* ---------- Narrow screens: stack the panels instead of zooming them out ----------
+   The 1920x1080 stage above is for a projector. On a laptop, tablet or phone
+   the same panels are more readable one below the other at 100%. */
+@media (max-width: 1279px) {
+  .app {
+    width: 100%;
+    height: auto;
+    min-height: 100vh;
+    zoom: 1;
+    grid-template-rows: auto;
+    padding: 16px;
+  }
+
+  .app-header {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .examples {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    order: 3;
+  }
+
+  .top-row,
+  .bottom-row {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .program-panel {
+    min-height: 340px;
+  }
+
+  .tokens-panel,
+  .errors-panel {
+    min-height: 320px;
+  }
+
+  .ir-panel {
+    min-height: 420px;
+  }
+
+  .object-panel {
+    min-height: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: 10px;
+    gap: 12px;
+  }
+
+  .brand p,
+  .app-meta .version,
+  .examples-label {
+    display: none;
+  }
+
+  .panel {
+    padding: 12px;
+  }
+
+  .panel h2,
+  .main-button,
+  .analysis-button {
+    font-size: 20px;
+  }
+
+  .program-panel {
+    min-height: 300px;
+  }
+
+  .tokens-panel,
+  .errors-panel {
+    min-height: 240px;
+  }
+
+  .ir-panel {
+    min-height: 280px;
+  }
+
+  .object-panel {
+    min-height: 360px;
+  }
+
+  .panel-header {
+    flex: 0 0 auto;
+    min-height: 44px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .program-panel .panel-meta {
+    font-size: 13px;
+  }
+
+  .scroll-hint {
+    display: block;
+    flex: 0 0 auto;
+    margin: 0 0 8px;
+    color: var(--ink-muted);
+    font-size: 14px;
+  }
+
+  .cheatsheet-body {
+    top: 52px;
+    left: 12px;
+    width: calc(100vw - 44px);
+    font-size: 14px;
+  }
+
+  .cheatsheet-table th {
+    width: 84px;
+  }
+
+  .ir-table-container {
+    padding: 0 8px 8px;
+  }
+
+  .ir-table {
+    table-layout: auto;
+  }
+
+  .ir-table th {
+    white-space: nowrap;
+  }
+
+  .ir-table,
+  .object-table {
+    font-size: 16px;
+  }
+
+  .object-table {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .object-group:first-child .object-table,
+  .object-group:last-child .object-table {
+    width: max-content;
+    min-width: 100%;
+  }
 }

@@ -83,8 +83,14 @@ cargo build --release        # target/release/pyngo
 
 Each GUI button (`TOKENS`, `Parser`, `Semantic`, `IR`, `OBJECT CODE`) submits
 the same form; the server re-runs the phases from the source and stops at the
-first one that fails. Success is green, errors are red, and the hidden fields
-remember which panels were already opened.
+first one that fails. Success is green, errors are red, the active button is
+marked, and the hidden fields remember which panels were already opened. The
+header's `Run all` button opens every panel at once, and `Syntax` in the
+program panel shows a cheat sheet without leaving the page. The header links
+load the bundled programs in [`examples/`](examples) (`default`, `while loop`,
+`if`, `type error`), and the layout stacks the panels at 100% below 1280 px
+instead of shrinking the 1920×1080 projector stage; on phones the wide
+object-code tables scroll sideways instead of squeezing their columns.
 
 The grammar fits on one screen: [`docs/grammar.md`](docs/grammar.md).
 The error strategy is explained in [`docs/errors.md`](docs/errors.md).
@@ -126,6 +132,8 @@ cargo test
   separate segments, like real mode.
 - `tests/app.rs` — the headers, the 64 KB limit and the JSON errors.
 - `tests/cli.rs` — the `--json` form and the `run` command that consumes it.
+- `tests/property_test.rs` — seeded lexer and parser properties over arbitrary
+  text, token soup, generated programs and mutations.
 
 ```bash
 cargo check --all-targets  # fast type check, the first step in CI
@@ -239,12 +247,13 @@ milliseconds.
 src/         tokens.rs cursor.rs lexer.rs parser.rs semantic.rs
              symbols.rs ir.rs encoder.rs codegen.rs emulator.rs
              runner.rs app.rs page.rs cli.rs main.rs
-web/         index.html 404.html style.css security.txt
+web/         index.html 404.html style.css security.txt favicon.svg
 tests/       compiler.rs encoder.rs codegen.rs app.rs cli.rs
-             differential_test.rs support/differential/ fixtures/
+             differential_test.rs property_test.rs runner.rs
+             support/ fixtures/
 fuzz/        Cargo.toml fuzz_targets/fuzz_compiler.rs corpus/ pyngo.dict
 docs/        grammar.md errors.md architecture.md limitations.md security.md adr/
-examples/    loop.pyn
+examples/    loop.pyn if.pyn type-error.pyn
 ```
 
 ## How AI was used

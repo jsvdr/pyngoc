@@ -4,13 +4,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description"
+    content="Pyngo is a small didactic compiler: lexer, parser, semantic analysis, intermediate code and 16-bit x86 object code, one phase at a time." />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="color-scheme" content="light" />
 
   <title>Pyngo - Compiler</title>
 
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 
 <body>
+
+  <a class="skip-link" href="#source">Skip to the program</a>
 
   <main>
 
@@ -19,47 +26,135 @@
       <input type="hidden" name="panels" value="{{PANELS}}" />
       <input type="hidden" name="analysis" value="{{ANALYSIS}}" />
 
+      <header class="app-header">
+
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">Py</span>
+          <div class="brand-text">
+            <h1>Pyngo</h1>
+            <p>Lexer &rarr; Parser &rarr; Semantic &rarr; IR &rarr; Object code</p>
+          </div>
+        </div>
+
+        <nav class="examples" aria-label="Example programs">
+          <span class="examples-label">Examples</span>
+          {{EXAMPLES}}
+        </nav>
+
+        <div class="app-meta">
+          <button type="submit" name="action" value="all" class="run-all"
+            title="Run every phase and open all panels">Run all</button>
+          <a href="https://github.com/jsvdr/pyngoc/blob/main/docs/grammar.md"
+            rel="noopener noreferrer">Grammar</a>
+          <span class="version">v{{VERSION}}</span>
+        </div>
+
+      </header>
+
       <div class="top-row">
 
-        <section class="panel program-panel">
+        <section class="panel program-panel" aria-labelledby="programTitle">
 
           <div class="panel-header">
+            <h2 id="programTitle">PROGRAM</h2>
+            <span id="source-stats" class="panel-meta">{{SOURCE_STATS}}</span>
 
-            <h2>PROGRAM:</h2>
+            <details class="cheatsheet">
+              <summary>Syntax</summary>
 
+              <div class="cheatsheet-body">
+
+                <table class="cheatsheet-table">
+
+                  <caption class="sr-only">Language cheat sheet</caption>
+
+                  <tr>
+                    <th scope="row">Types</th>
+                    <td><code>int</code> 0–65535 · <code>bool</code> true / false</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Declare</th>
+                    <td><code>int a = 1;</code> · <code>bool b = true;</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Control</th>
+                    <td><code>if (cond) { … }</code> · <code>while (cond) { … }</code> · <code>print ( a );</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Operators</th>
+                    <td><code>@</code> add · <code>#</code> subtract · <code>&amp;</code> multiply · <code>|</code> divide · <code>==</code> <code>&gt;</code> <code>&lt;</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Names</th>
+                    <td><code>[a-z][a-z0-9]*</code> (no uppercase or accents)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Limits</th>
+                    <td>no <code>else</code>, comments or strings · <code>print</code> shows 0–99</td>
+                  </tr>
+
+                </table>
+
+              </div>
+
+            </details>
           </div>
 
-          <textarea id="source" name="source" spellcheck="false">{{SOURCE}}</textarea>
+          <label class="sr-only" for="source">Pyngo program</label>
+          <textarea id="source" name="source" spellcheck="false" autocapitalize="off"
+            autocorrect="off" autocomplete="off"
+            aria-describedby="source-stats">{{SOURCE}}</textarea>
 
         </section>
 
 
-        <section class="panel tokens-panel">
+        <section class="panel tokens-panel" aria-labelledby="tokensTitle">
 
-          <button type="submit" name="action" value="tokens" id="btnTokens" class="main-button">
+          <div class="panel-header">
+            <h2 id="tokensTitle">TOKEN STREAM</h2>
+            <span class="panel-meta">{{TOKENS_META}}</span>
+          </div>
+
+          <button type="submit" name="action" value="tokens" id="btnTokens"
+            class="{{TOKENS_BUTTON_CLASS}}" aria-pressed="{{TOKENS_BUTTON_PRESSED}}"
+            aria-controls="tokens" title="Run the lexer and list the tokens">
             TOKENS
           </button>
 
-          <textarea id="tokens" readonly spellcheck="false" placeholder="Tokens will appear here...">{{TOKENS}}</textarea>
+          <label class="sr-only" for="tokens">Token stream</label>
+          <textarea id="tokens" readonly spellcheck="false"
+            placeholder="Press TOKENS to split the program into tokens.">{{TOKENS}}</textarea>
 
         </section>
 
 
-        <section class="panel errors-panel">
+        <section class="panel errors-panel" aria-labelledby="analysisTitle">
+
+          <div class="panel-header">
+            <h2 id="analysisTitle">ANALYSIS</h2>
+            <span class="{{ANALYSIS_BADGE_CLASS}}">{{ANALYSIS_BADGE}}</span>
+          </div>
 
           <div class="analysis-buttons">
 
-            <button type="submit" name="action" value="parser" id="btnParser" class="analysis-button">
+            <button type="submit" name="action" value="parser" id="btnParser"
+              class="{{PARSER_BUTTON_CLASS}}" aria-pressed="{{PARSER_BUTTON_PRESSED}}"
+              aria-controls="errors" title="Check the grammar">
               Parser
             </button>
 
-            <button type="submit" name="action" value="semantic" id="btnSemantic" class="analysis-button">
+            <button type="submit" name="action" value="semantic" id="btnSemantic"
+              class="{{SEMANTIC_BUTTON_CLASS}}" aria-pressed="{{SEMANTIC_BUTTON_PRESSED}}"
+              aria-controls="errors" title="Check declarations and types">
               Semantic
             </button>
 
           </div>
 
-          <textarea id="errors" class="{{ANALYSIS_CLASS}}" readonly spellcheck="false" placeholder="Analysis result...">{{ANALYSIS_TEXT}}</textarea>
+          <label class="sr-only" for="errors">Analysis result</label>
+          <textarea id="errors" class="{{ANALYSIS_CLASS}}" readonly spellcheck="false"
+            aria-live="polite"
+            placeholder="Run Parser or Semantic to see the result.">{{ANALYSIS_TEXT}}</textarea>
 
         </section>
 
@@ -68,21 +163,27 @@
 
       <div class="bottom-row">
 
-        <section class="panel ir-panel">
+        <section class="panel ir-panel" aria-label="Intermediate code">
 
-          <button type="submit" name="action" value="ir" id="btnIR" class="main-button">
+          <button type="submit" name="action" value="ir" id="btnIR" class="{{IR_BUTTON_CLASS}}"
+            aria-pressed="{{IR_BUTTON_PRESSED}}" aria-controls="irBody"
+            title="Build the intermediate representation">
             IR
           </button>
+
+          <p class="panel-hint">{{IR_HINT}}</p>
 
           <div class="ir-table-container">
 
             <table class="ir-table">
 
+              <caption class="sr-only">Intermediate representation rows</caption>
+
               <thead>
                 <tr>
-                  <th>NAME</th>
-                  <th>OPERATOR</th>
-                  <th>ATTRIBUTE</th>
+                  <th scope="col">NAME</th>
+                  <th scope="col">OPERATOR</th>
+                  <th scope="col">ATTRIBUTE</th>
                 </tr>
               </thead>
 
@@ -95,11 +196,17 @@
         </section>
 
 
-        <section class="panel object-panel">
+        <section class="panel object-panel" aria-label="Object code">
 
-          <button type="submit" name="action" value="object" id="btnObject" class="main-button">
+          <button type="submit" name="action" value="object" id="btnObject"
+            class="{{OBJECT_BUTTON_CLASS}}" aria-pressed="{{OBJECT_BUTTON_PRESSED}}"
+            aria-controls="objectError dataBody codeBody"
+            title="Generate 16-bit x86 object code">
             OBJECT CODE
           </button>
+
+          <p class="panel-hint">{{OBJECT_HINT}}</p>
+          <p class="scroll-hint">Scroll sideways to see the HEX bytes.</p>
 
           <div id="objectError" class="object-error">{{OBJECT_ERROR}}</div>
 
@@ -111,11 +218,13 @@
 
               <table class="object-table">
 
+                <caption class="sr-only">Data segment bytes</caption>
+
                 <thead>
                   <tr>
-                    <th>ADDRESS</th>
-                    <th>CONTENT</th>
-                    <th>HEX</th>
+                    <th scope="col">ADDRESS</th>
+                    <th scope="col">CONTENT</th>
+                    <th scope="col">HEX</th>
                   </tr>
                 </thead>
 
@@ -132,11 +241,13 @@
 
               <table class="object-table">
 
+                <caption class="sr-only">Code segment bytes</caption>
+
                 <thead>
                   <tr>
-                    <th>ADDRESS</th>
-                    <th>CONTENT</th>
-                    <th>HEX</th>
+                    <th scope="col">ADDRESS</th>
+                    <th scope="col">CONTENT</th>
+                    <th scope="col">HEX</th>
                   </tr>
                 </thead>
 

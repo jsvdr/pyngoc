@@ -62,13 +62,18 @@ comparable in the GUI.
 | Route | Runs |
 |---|---|
 | `GET /` | the page, filled with the default program |
+| `GET /?example=<slug>` | the page, filled with a bundled example |
 | `POST /` | the page, filled with the phases named by the form |
 | `GET /style.css` | embedded stylesheet |
+| `GET /favicon.svg` | embedded SVG icon |
 | `GET /.well-known/security.txt` | embedded RFC 9116 file |
 | `GET /healthz` | nothing (liveness probe) |
 
 The page is one HTML `<form>`; every button submits the source and the hidden
-fields that remember which panels are already open. The server runs the
-phases and fills the tables, so a broken program stops at the phase that found
-the problem. There is no JavaScript: `page.rs` escapes every value before it
-writes HTML, and user code is never executed.
+fields that remember which panels are already open. The header links
+(`default`, `while loop`, `if`, `type error`) load `examples/*.pyn` through
+the same page, and `Run all` posts `action=all` to open every panel and use
+the semantic analysis. The server runs the phases and fills the tables, so a
+broken program stops at the phase that found the problem. There is no
+JavaScript: `page.rs` escapes every value before it writes HTML, and user
+code is never executed.

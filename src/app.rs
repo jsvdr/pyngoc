@@ -1,6 +1,6 @@
 use axum::body::Body;
-use axum::extract::rejection::FormRejection;
-use axum::extract::{DefaultBodyLimit, Form, Request};
+use axum::extract::rejection::{FormRejection, QueryRejection};
+use axum::extract::{DefaultBodyLimit, Form, Query, Request};
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -25,6 +25,7 @@ use crate::tokens::Token;
 const NOT_FOUND: &str = include_str!("../web/404.html");
 const SECURITY_TXT: &str = include_str!("../web/security.txt");
 const STYLE: &str = include_str!("../web/style.css");
+const FAVICON: &str = include_str!("../web/favicon.svg");
 
 /// Request body limit: a bigger form is answered with our 413 page.
 const MAX_BODY: usize = 64 * 1024;
@@ -45,6 +46,7 @@ pub fn app() -> Router {
         .route("/", get(index).post(analyze))
         .route("/index.html", get(index))
         .route("/style.css", get(style))
+        .route("/favicon.svg", get(favicon))
         .route("/.well-known/security.txt", get(security_txt))
         .route("/healthz", get(healthz))
         .fallback(not_found)
@@ -112,9 +114,10 @@ async fn add_security_headers(request: Request, next: Next) -> Response {
         HeaderValue::from_static("none"),
     );
 
-    // The page and the stylesheet have no content hash, so they revalidate;
+    // The page and the static assets have no content hash, so they revalidate;
     // every answer that depends on the posted program stays out of the cache.
-    let revalidate = is_read && (path == "/" || path == "/index.html" || path.ends_with(".css"));
+    let is_asset = path.ends_with(".css") || path.ends_with(".svg");
+    let revalidate = is_read && (path == "/" || path == "/index.html" || is_asset);
     let cache = if revalidate { "no-cache" } else { "no-store" };
 
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
@@ -138,12 +141,30 @@ fn page_response(status: StatusCode, report: Report) -> Response {
         .expect("page response")
 }
 
-async fn index() -> Response {
-    page_response(StatusCode::OK, Report::new(page::DEFAULT_SOURCE))
+// The links in the header ask for an example with `?example=<slug>`; an
+// unknown slug is not an error, it just opens the default program.
+#[derive(Deserialize, Default)]
+struct IndexQuery {
+    #[serde(default)]
+    example: String,
+}
+
+async fn index(query: Result<Query<IndexQuery>, QueryRejection>) -> Response {
+    let requested = query
+        .ok()
+        .map(|Query(query)| query.example)
+        .unwrap_or_default();
+    let source = page::example(&requested).unwrap_or(page::DEFAULT_SOURCE);
+
+    page_response(StatusCode::OK, Report::new(source))
 }
 
 async fn style() -> Response {
     static_response(STYLE, "text/css; charset=utf-8")
+}
+
+async fn favicon() -> Response {
+    static_response(FAVICON, "image/svg+xml")
 }
 
 async fn security_txt() -> Response {

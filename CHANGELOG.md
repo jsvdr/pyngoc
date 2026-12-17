@@ -11,6 +11,23 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CodeQL analysis for Rust (`.github/workflows/codeql.yml`).
 - ClusterFuzzLite build integration for the existing `cargo-fuzz` target
   (`.clusterfuzzlite/`).
+- A header with the phase pipeline, the version and links that load the
+  bundled `examples/*.pyn` programs (`default`, `while loop`, `if`,
+  `type error`).
+- The open panel is marked on its button (`is-active`, `aria-pressed`) and the
+  analysis panel shows an `OK` / `ERROR` / `NOT RUN` badge.
+- Source statistics, token counts and empty-state hints explain what each
+  panel will show before it is opened.
+- An SVG favicon (`web/favicon.svg`) and labels, table captions, a skip link
+  and a status badge for screen readers.
+- A stacked, full-size layout for screens narrower than 1280 px instead of
+  zooming the 1920×1080 projector stage down.
+- A `Run all` button that opens every panel and runs the deepest analysis,
+  plus a native `<details>` syntax cheat sheet in the program panel.
+- Button tooltips, `aria-controls`, labelled sections and column scopes for
+  assistive technology, and a branded 404 page with example links.
+- On phones the panels are shorter, the IR header no longer clips, and the
+  wide object-code tables scroll sideways with a short hint.
 
 ### Changed
 
@@ -21,6 +38,7 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   slower format, clippy and test steps.
 - `Cargo.toml` declares the repository URL and keeps five keywords, the
   crates.io limit.
+- `docs/demo.gif` was regenerated from the new UI (960×540, 9 frames, 9.1 s).
 
 ### Removed
 
